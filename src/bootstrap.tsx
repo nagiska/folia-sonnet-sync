@@ -15,6 +15,7 @@ import { installProviderSearchCommands } from './components/command-palette/prov
 import { installSourceSwitchCommands } from './components/command-palette/sourceSwitchCommandsInstaller';
 import { installSongNoteTagCommands } from './components/command-palette/songNoteTagCommandsInstaller';
 import { isModsBridgeAvailable } from './mods/ipc';
+import { startAndroidLyricMods } from './mods/android/modRuntime';
 import { registerWebSources } from './services/onlineMusic/web';
 import { noteFoliumFirstScreenMounted, startFoliumForMainWindow } from './mods/runtime/mainWindowStart';
 import { installNativeDragGuard } from './utils/nativeDragGuard';
@@ -103,6 +104,7 @@ if (isMainApp) installLibrarySuiteChromeCommands();
 // The web build has no mod runtime: its three platforms are registered here, in every window, before
 // anything renders (Folium 2.0 plan §8, services/onlineMusic/web/). The desktop gets them from their source mods.
 if (!isModsBridgeAvailable()) registerWebSources();
+if (isMainApp) startAndroidLyricMods();
 // One search command per registered online source (no default platform), put in again when the sources change.
 if (isMainApp) installProviderSearchCommands();
 // One command per state each source can be switched to (Settings → Sources), following the main process's states.

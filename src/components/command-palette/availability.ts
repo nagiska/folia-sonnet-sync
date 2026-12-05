@@ -1,12 +1,13 @@
 import type { CommandPaletteContext, CommandScope } from './types';
+import { isCapacitorAndroid } from '../../platform/runtime';
 
 // src/components/command-palette/availability.ts
 // Declarative platform and scope gating for command palette entries, replacing the id switchboard
 // that used to live inside getAvailableCommandPaletteCommands.
 
-// 'electron' matches any desktop build; the OS names imply desktop; 'web' means a browser
-// without the Electron bridge.
-export type CommandPlatform = 'web' | 'electron' | 'win' | 'mac' | 'linux';
+// 'electron' matches any desktop build; the OS names imply desktop; 'web' means no Electron
+// bridge. 'android' can be used to target the Android wrapper without including ordinary web.
+export type CommandPlatform = 'web' | 'electron' | 'win' | 'mac' | 'linux' | 'android';
 
 const OS_BY_NODE_PLATFORM: Record<string, Extract<CommandPlatform, 'win' | 'mac' | 'linux'>> = {
     win32: 'win',
@@ -47,6 +48,9 @@ export const matchesCommandPlatform = (platform?: CommandPlatform[]): boolean =>
     }
 
     return platform.some(candidate => {
+        if (candidate === 'android') {
+            return !runtime.isElectron && isCapacitorAndroid();
+        }
         if (candidate === 'web') {
             return !runtime.isElectron;
         }

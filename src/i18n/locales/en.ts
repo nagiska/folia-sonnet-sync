@@ -1737,6 +1737,33 @@ export default {
     }
   },
   "mods": {
+    "android": {
+      "title": "Community lyric animations",
+      "install": "Install an Android mod",
+      "installHint": "Import a local Android-compatible ZIP. Only lyric animation data is accepted; desktop mods and scripts cannot run here.",
+      "chooseZip": "Choose ZIP",
+      "empty": "No community mods installed.",
+      "enable": "Enable",
+      "disable": "Disable",
+      "uninstall": "Uninstall",
+      "enableConfirm": "Enable {{name}} v{{version}} ({{id}})? It becomes available in the lyric style picker. The package cannot run scripts or access accounts.",
+      "uninstallConfirm": "Uninstall {{name}} v{{version}} ({{id}}) from this device? The original ZIP is kept.",
+      "result": {
+        "installed": "Installed. Enable the mod to see it in the lyric style picker.",
+        "updated": "Package replaced. Confirm again to enable the new contents.",
+        "unchanged": "This exact package is already installed.",
+        "enabled": "Enabled. Choose it in the lyric style picker.",
+        "disabled": "Mod disabled.",
+        "removed": "Mod uninstalled.",
+        "changed": "The package changed. Open its confirmation again.",
+        "limit": "You can install up to 12 mods. Uninstall one first.",
+        "storageError": "Could not save the change. No mod state was changed.",
+        "incompatible": "Not an Android lyric animation package. Desktop mods, scripts and extra files are not accepted.",
+        "tooLarge": "The package or one of its JSON files exceeds the limit.",
+        "invalidZip": "Could not read a valid ZIP package.",
+        "readError": "Could not read the selected file."
+      }
+    },
     "homeBackToLibrary": "Back to library",
     "homePageNavigation": "Home pages",
     "title": "Mod Manager",

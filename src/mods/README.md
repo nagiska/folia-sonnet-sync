@@ -86,7 +86,9 @@ Folium 模组系统在窗口里的一半。主进程那一半在 `electron/modSy
 | `src/App.tsx` | `useFoliumHostActions`（`runtime/hostActions.ts`） | 把应用自己的播放、点赞、提示等动作交给 `folium.playback` 和 `folium.ui` |
 | `src/App.tsx` | `FoliumStageLayerSlot`（`folium/registries/stageLayers.tsx`），`app.overlay` | 盖在整个应用上面的模组图层 |
 | `src/bootstrap.tsx` | `startFoliumForMainWindow`、`noteFoliumFirstScreenMounted`（`runtime/mainWindowStart.ts`） | 主窗口在第一屏之前启动模组的 client，最多等一段固定的时间：用户存下的模组歌词动画或背景，要等模组登记了才画得出来 |
-| `src/components/modal/settings/pages/ModsPage.tsx` | `useModMarketStore` 的 `updateCount`（`market/`） | 设置里的模组页：模组系统与社区模组两个开关，和打开模组窗口的一行（带可更新数） |
+| `src/components/modal/settings/pages/ModsPage.tsx` | `useModMarketStore` 的 `updateCount`（`market/`） | 桌面设置里的模组开关和市场入口；Android 走独立的本地管理页 |
+| `src/components/modal/settings/pages/AndroidModsPage.tsx` | `android/modPackage.ts`、`android/modStore.ts` | 仅 Android：导入受限数据 ZIP，逐个确认启用、禁用、卸载；不使用桌面的代码安装器 |
+| `src/components/panelTab/controls/AppearanceSection.tsx` | `visualizersRegistry`、`useFoliumRegistryEntries` | 播放面板的歌词样式选择器跟随已启用模组的变动 |
 | `src/components/modal/SettingsModal.tsx` | 用到时才加载 `market/ModsWindow.tsx` | 模组窗口：设置窗口的工作窗口之一，已安装与模组市场合一的视图（仿 VS Code 扩展视图），Esc 与返回关掉它。去掉模组系统时连同 `modsWindow` 子视图一起删 |
 | `src/components/modal/settings/pages/sources/useSourcesSettings.ts`（`SourcesPage.tsx` 的状态） | `getSourceStates`、`subscribeSourceStates`、`getSourceStorageUsage`、`assignSourceClaim`、`confirmModOverride`（`ipc.ts`），`switchSourceState`、`clearSourceData`（`runtime/sourceSwitches.ts`），`useModsStore` | 设置里的「音源」页（Folium 2.0 方案 §5.3）：每个音源的启用 / 只用于匹配 / 停用、音源模组的清除数据与占用，以及加载器留下的接管与覆盖提示（§5.1）。音源状态由主进程的模组系统保管，宿主自己注册的平台也在这张表里，所以去掉模组系统时这一页连同它的导航项一起删 |
 | `src/components/command-palette/sourceSwitchCommandsInstaller.ts`（命令面板里逐个音源的启用 / 只用于匹配 / 停用） | `getSourceStates`、`subscribeSourceStates`（`ipc.ts`），`switchSourceState`（`runtime/sourceSwitches.ts`），`useModsStore` | 「设置 → 音源」的开关同时进命令面板（Folium 2.0 方案 §5.3）：按主进程的音源状态给每个音源生成它此刻能切到的状态的命令（`source-enable-<id>`、`source-matching-<id>`、`source-disable-<id>`），切换走和设置页同一条路。网页版没有音源状态，就没有这些命令；去掉模组系统时连同 `bootstrap.tsx` 里装它的那一行一起删 |

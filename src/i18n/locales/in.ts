@@ -1737,6 +1737,33 @@ export default {
     }
   },
   "mods": {
+    "android": {
+      "title": "Animasi lirik komunitas",
+      "install": "Pasang mod Android",
+      "installHint": "Impor ZIP yang kompatibel dengan Android. Hanya data animasi lirik yang diterima; mod desktop dan skrip tidak dapat dijalankan.",
+      "chooseZip": "Pilih ZIP",
+      "empty": "Belum ada mod komunitas yang terpasang.",
+      "enable": "Aktifkan",
+      "disable": "Nonaktifkan",
+      "uninstall": "Copot",
+      "enableConfirm": "Aktifkan {{name}} v{{version}} ({{id}})? Mod akan muncul pada pemilih gaya lirik. Paket tidak dapat menjalankan skrip atau mengakses akun.",
+      "uninstallConfirm": "Copot {{name}} v{{version}} ({{id}}) dari perangkat ini? ZIP asli tetap disimpan.",
+      "result": {
+        "installed": "Terpasang. Aktifkan mod agar muncul pada pemilih gaya lirik.",
+        "updated": "Paket diganti. Konfirmasi lagi untuk mengaktifkan isi baru.",
+        "unchanged": "Paket dengan isi yang sama sudah terpasang.",
+        "enabled": "Aktif. Pilih mod pada pemilih gaya lirik.",
+        "disabled": "Mod dinonaktifkan.",
+        "removed": "Mod dicopot.",
+        "changed": "Paket berubah. Buka kembali dialog konfirmasi.",
+        "limit": "Maksimal 12 mod. Copot satu mod terlebih dahulu.",
+        "storageError": "Perubahan tidak dapat disimpan. Status mod tidak berubah.",
+        "incompatible": "Bukan paket animasi lirik Android. Mod desktop, skrip, dan berkas tambahan tidak diterima.",
+        "tooLarge": "Paket atau salah satu berkas JSON melebihi batas ukuran.",
+        "invalidZip": "Tidak dapat membaca paket ZIP yang valid.",
+        "readError": "Tidak dapat membaca berkas yang dipilih."
+      }
+    },
     "homeBackToLibrary": "Kembali ke pustaka",
     "homePageNavigation": "Halaman beranda",
     "title": "Manajer Mod",
