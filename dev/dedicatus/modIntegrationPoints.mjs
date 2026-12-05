@@ -20,10 +20,12 @@ export const MOD_INTEGRATION_POINTS = [
     'src/components/command-palette/sourceSwitchCommandsInstaller.ts',
     'src/components/modal/playback-entry-view/sourcesOnboarding.ts',
     'src/components/modal/SettingsModal.tsx',
+    'src/components/modal/settings/pages/AndroidModsPage.tsx',
     'src/components/modal/settings/pages/GlobalShortcutsGroup.tsx',
     'src/components/modal/settings/pages/ModsPage.tsx',
     'src/components/modal/settings/pages/sources/useSourcesSettings.ts',
     'src/components/modal/settings/pages/storage/visualConfigTransfer.ts',
+    'src/components/panelTab/controls/AppearanceSection.tsx',
     'src/components/remote/RemoteActionButtons.tsx', // README 没写（待补）
     'src/components/scenes/settings/SceneRow.tsx',
     'src/components/scenes/settings/SceneSettingsPanel.tsx',

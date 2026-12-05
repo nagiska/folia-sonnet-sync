@@ -125,6 +125,7 @@ export const STORAGE_KEYS = [
     'web:folia.personalFm.providerSelections',
     'web:folia.personalFm.selection',
     'web:folia:gridPanelToggleHintSeen',
+    'web:folia_android_lyric_mods',
     'web:folia_app_language',
     'web:folia_audio_equalizer_mod_curve',
     'web:folia_auto_play_on_launch',

@@ -1,12 +1,14 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { isCapacitorAndroid } from '@/platform/runtime';
+import AndroidModsPage, { ANDROID_MOD_OPTIONS } from './AndroidModsPage';
 import { useModMarketStore } from '../../../../mods/market/useModMarketStore';
 import { useDesktopSettingsStore } from '../../../../stores/useDesktopSettingsStore';
 import { Group, Row, Toggle, option, type SettingsGroupDef, type SettingsOptionDef } from '../kit';
 import { useSettingsPage } from './settingsPageContext';
 
 // src/components/modal/settings/pages/ModsPage.tsx
-// The 模组 page (desktop app only): the mod system's master switch, the community mods switch (Folium 2.0, the
+// The desktop 模组 page: the mod system's master switch, the community mods switch (Folium 2.0, the
 // main process's: turning it on asks in a native dialog), and a row that opens the mods window: installed mods
 // and the mod market in one, after VS Code's extensions view (src/mods/market/ModsWindow.tsx). The window has
 // the room the page does not; the command palette's mods surface shows the same view.
@@ -20,9 +22,9 @@ const O = {
     market: option(MANAGER, 'modMarket', 'mods.market'),
 };
 
-export const OPTIONS: SettingsOptionDef[] = Object.values(O);
+export const OPTIONS: SettingsOptionDef[] = [...Object.values(O), ...ANDROID_MOD_OPTIONS];
 
-const ModsPage: React.FC = () => {
+const DesktopModsPage: React.FC = () => {
     const { t } = useTranslation();
     const { onOpenModsWindow } = useSettingsPage();
     const enabled = useDesktopSettingsStore(state => state.modSystemEnabled);
@@ -56,5 +58,8 @@ const ModsPage: React.FC = () => {
         </>
     );
 };
+
+// Do not activate the desktop loader or its market on Android.
+const ModsPage: React.FC = () => isCapacitorAndroid() ? <AndroidModsPage /> : <DesktopModsPage />;
 
 export default ModsPage;

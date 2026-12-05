@@ -1737,6 +1737,33 @@ export default {
     }
   },
   "mods": {
+    "android": {
+      "title": "Hoạt ảnh lời bài hát cộng đồng",
+      "install": "Cài mod Android",
+      "installHint": "Nhập tệp ZIP tương thích với Android. Chỉ nhận dữ liệu hoạt ảnh lời bài hát; không chạy mod máy tính hay tập lệnh.",
+      "chooseZip": "Chọn ZIP",
+      "empty": "Chưa cài mod cộng đồng nào.",
+      "enable": "Bật",
+      "disable": "Tắt",
+      "uninstall": "Gỡ cài đặt",
+      "enableConfirm": "Bật {{name}} v{{version}} ({{id}})? Mod sẽ xuất hiện trong bộ chọn kiểu lời. Gói không thể chạy tập lệnh hay truy cập tài khoản.",
+      "uninstallConfirm": "Gỡ {{name}} v{{version}} ({{id}}) khỏi thiết bị này? Tệp ZIP gốc vẫn được giữ lại.",
+      "result": {
+        "installed": "Đã cài. Bật mod để thấy trong bộ chọn kiểu lời.",
+        "updated": "Đã thay gói. Hãy xác nhận lại để bật nội dung mới.",
+        "unchanged": "Gói có cùng nội dung đã được cài.",
+        "enabled": "Đã bật. Chọn mod trong bộ chọn kiểu lời.",
+        "disabled": "Đã tắt mod.",
+        "removed": "Đã gỡ mod.",
+        "changed": "Gói đã thay đổi. Hãy mở lại hộp thoại xác nhận.",
+        "limit": "Có thể cài tối đa 12 mod. Hãy gỡ một mod trước.",
+        "storageError": "Không lưu được thay đổi. Trạng thái mod không đổi.",
+        "incompatible": "Không phải gói hoạt ảnh lời cho Android. Không nhận mod máy tính, tập lệnh hay tệp bổ sung.",
+        "tooLarge": "Gói hoặc một tệp JSON vượt quá giới hạn kích thước.",
+        "invalidZip": "Không đọc được gói ZIP hợp lệ.",
+        "readError": "Không đọc được tệp đã chọn."
+      }
+    },
     "homeBackToLibrary": "Quay lại thư viện",
     "homePageNavigation": "Chuyển tab trang chủ",
     "title": "Quản lý mod",

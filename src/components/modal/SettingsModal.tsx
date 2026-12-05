@@ -41,6 +41,7 @@ import { buildSettingsSearchEntries, searchSettings, type SettingsSearchEntry } 
 import { isSettingsSectionSubview, resolveInitialSettingsSection, sectionForSettingsSubview, writeLastSettingsSection } from './settings/navigation/settingsLastSection';
 import { useSettingsLanding, type SettingsLandingTarget } from './settings/navigation/useSettingsLanding';
 import { runsOnWindows } from '../../utils/platform';
+import { isCapacitorAndroid } from '../../platform/runtime';
 import { openExternalUrl } from '../../utils/openExternalUrl';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSettingsScrollSpy } from '../../hooks/useSettingsScrollSpy';
@@ -293,6 +294,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
         initialSubview,
         hasInitialAnchor: initialAnchor !== null,
         isElectron: hasElectronBridge(),
+        isAndroid: isCapacitorAndroid(),
     }));
     const [searchQuery, setSearchQuery] = useState('');
     const isSearching = searchQuery.trim() !== '';
@@ -308,7 +310,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
         setSearchQuery('');
         setLandingTarget(null);
         setActiveSettingsSection(section);
-        writeLastSettingsSection(section, { isElectron: hasElectronBridge() });
+        writeLastSettingsSection(section, { isElectron: hasElectronBridge(), isAndroid: isCapacitorAndroid() });
     };
     const handleSelectHelp = () => {
         setActiveTab('help');
@@ -359,7 +361,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
             setActiveSettingsSection(targetSection);
             // 只有真正进入某个分区页才记忆；二级面板和调参台不算「进入」分区。
             if (isSettingsSectionSubview(initialSubview)) {
-                writeLastSettingsSection(targetSection, { isElectron: hasElectronBridge() });
+                writeLastSettingsSection(targetSection, { isElectron: hasElectronBridge(), isAndroid: isCapacitorAndroid() });
             }
         } else {
             setActiveSettingsSection(prev => prev || 'appearance');
@@ -1010,9 +1012,10 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
     );
     const canEnableAutoUpdate = Boolean(electronSettings.ENABLE_UPDATE_CHECK && updateStatus?.autoUpdateSupported);
 
+    const isAndroid = isCapacitorAndroid();
     const settingsNavGroups = useMemo(
-        () => buildSettingsNavGroups(t, { isElectron }),
-        [t, isElectron],
+        () => buildSettingsNavGroups(t, { isElectron, isAndroid }),
+        [t, isElectron, isAndroid],
     );
     const activeSettingsNavItem = findSettingsNavItem(settingsNavGroups, activeSettingsSection);
     // A category this build does not list (a desktop-only one on web) has no page to show.

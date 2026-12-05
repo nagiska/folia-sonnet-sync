@@ -42,6 +42,8 @@ interface SectionSpec {
     labelKey: string;
     /** Sections that only exist on the desktop build. */
     electronOnly?: boolean;
+    /** This category also has a separate implementation in the Android wrapper. */
+    availableOnAndroid?: boolean;
 }
 
 interface GroupSpec {
@@ -91,21 +93,30 @@ export const SETTINGS_NAV_GROUP_SPECS: GroupSpec[] = [
         id: 'advanced',
         labelKey: 'options.settingsGroupAdvanced',
         sections: [
-            // The loader only exists in the desktop main process; on web there is nothing to switch on.
-            { id: 'mods', icon: Boxes, labelKey: 'options.settingsPageMods', electronOnly: true },
+            // Desktop and Android have separate mod hosts. Ordinary browsers have neither.
+            { id: 'mods', icon: Boxes, labelKey: 'options.settingsPageMods', electronOnly: true, availableOnAndroid: true },
             { id: 'developer', icon: Terminal, labelKey: 'options.settingsPageDeveloper' },
         ],
     },
 ];
 
-/** Resolves the grouping into translated nav items, dropping desktop-only sections (and groups left empty) on web. */
-export const buildSettingsNavGroups = (t: Translate, options: { isElectron: boolean }): SettingsNavGroup[] => (
+export interface SettingsRuntimeAvailability {
+    isElectron: boolean;
+    isAndroid?: boolean;
+}
+
+export const isSettingsSectionAvailable = (section: SectionSpec, options: SettingsRuntimeAvailability): boolean => (
+    !section.electronOnly || options.isElectron || (section.availableOnAndroid === true && options.isAndroid === true)
+);
+
+/** Resolves translated nav items, dropping sections the runtime cannot use (and groups left empty). */
+export const buildSettingsNavGroups = (t: Translate, options: SettingsRuntimeAvailability): SettingsNavGroup[] => (
     SETTINGS_NAV_GROUP_SPECS
         .map(group => ({
             id: group.id,
             label: t(group.labelKey),
             items: group.sections
-                .filter(section => !section.electronOnly || options.isElectron)
+                .filter(section => isSettingsSectionAvailable(section, options))
                 .map(section => ({
                     id: section.id,
                     icon: section.icon,

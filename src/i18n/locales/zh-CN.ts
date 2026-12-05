@@ -1737,6 +1737,33 @@ export default {
     }
   },
   "mods": {
+    "android": {
+      "title": "社区歌词动画",
+      "install": "安装 Android 模组",
+      "installHint": "导入本地 Android 兼容 ZIP。仅支持歌词动画数据，不运行桌面模组或脚本。",
+      "chooseZip": "选择 ZIP",
+      "empty": "还没有安装社区模组。",
+      "enable": "启用",
+      "disable": "禁用",
+      "uninstall": "卸载",
+      "enableConfirm": "启用 {{name}} v{{version}}（{{id}}）？启用后可在歌词样式选择器中找到它。模组不能执行脚本或访问账号。",
+      "uninstallConfirm": "从本机卸载 {{name}} v{{version}}（{{id}}）？不会删除原始 ZIP。",
+      "result": {
+        "installed": "已安装。启用后可在歌词样式选择器中使用。",
+        "updated": "已替换模组包。新内容需要重新确认启用。",
+        "unchanged": "已经安装了内容相同的模组包。",
+        "enabled": "已启用。请在歌词样式选择器中选择。",
+        "disabled": "已禁用模组。",
+        "removed": "已卸载模组。",
+        "changed": "模组包已变化，请重新打开确认。",
+        "limit": "最多可安装 12 个模组，请先卸载一个。",
+        "storageError": "无法保存，本次未改变模组状态。",
+        "incompatible": "这不是 Android 歌词动画包。不接受桌面模组、脚本或额外文件。",
+        "tooLarge": "模组包或其中的 JSON 文件超过大小限制。",
+        "invalidZip": "无法读取有效的 ZIP 模组包。",
+        "readError": "无法读取所选文件。"
+      }
+    },
     "homeBackToLibrary": "返回书库",
     "homePageNavigation": "首页页面",
     "title": "模组管理",

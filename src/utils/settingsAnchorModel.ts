@@ -105,6 +105,7 @@ export const SETTINGS_ANCHOR_DEFINITIONS = {
     // pages/ModsPage
     modSystem: { section: 'mods' },
     modList: { section: 'mods' },
+    androidLyricMods: { section: 'mods' },
 } as const satisfies Record<string, { section: SettingsSubviewId }>;
 
 export type SettingsAnchorId = keyof typeof SETTINGS_ANCHOR_DEFINITIONS;

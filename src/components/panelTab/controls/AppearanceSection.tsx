@@ -34,6 +34,8 @@ import { selectDisplayPlayerState, usePlaybackStore } from '../../../stores/useP
 import { usePonderStore } from '../../../stores/usePonderStore';
 import { Toggle, type PictureState } from '../../modal/settings/kit';
 import SceneRow from '../../scenes/settings/SceneRow';
+import { visualizersRegistry } from '@/mods/folium/registries/visualizers';
+import { useFoliumRegistryEntries } from '@/mods/runtime/registry';
 
 // src/components/panelTab/controls/AppearanceSection.tsx
 // 外观区：歌词样式、背景、播放页透明背景三件事放在一起。
@@ -90,16 +92,16 @@ const AppearanceSection: React.FC<AppearanceSectionProps> = ({
     const visualizerBackgroundMode = useVisualizerSettingsStore(state => state.visualizerBackgroundMode);
     const setVisualizerBackgroundMode = useVisualizerSettingsStore(state => state.handleSetVisualizerBackgroundMode);
 
-    const visualizerOptions = useMemo(
-        () => [
-            ...VISUALIZER_REGISTRY.map(entry => ({
-                value: entry.mode,
-                label: getVisualizerModeLabel(entry.mode, t),
-            })),
+    const postedVisualizers = useFoliumRegistryEntries(visualizersRegistry);
+    const visualizerOptions = useMemo(() => {
+        const postedModes = new Set(postedVisualizers.map(entry => entry.def.mode));
+        return [
+            ...VISUALIZER_REGISTRY
+                .filter(entry => !entry.mode.startsWith('mod:') || postedModes.has(entry.mode))
+                .map(entry => ({ value: entry.mode, label: getVisualizerModeLabel(entry.mode, t) })),
             { value: RANDOM_VISUALIZER_CHOICE, label: t('ui.visualizerRandom') },
-        ],
-        [t],
-    );
+        ];
+    }, [t, postedVisualizers]);
     const visualizerModes = useMemo(() => visualizerOptions.map(option => option.value), [visualizerOptions]);
     const stepVisualizerMode = useVisualizerModeStepper(visualizerModes);
 
