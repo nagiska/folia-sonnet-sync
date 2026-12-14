@@ -2,7 +2,8 @@ import { requestFoliaExtension } from '@/services/foliaExtensionBridge';
 import { fetchNeteaseResponse } from './http';
 
 // Only the verified module's lexical fetch sees this address. A bridge failure must never send a session to the network.
-const BRIDGE_ORIGIN = 'https://folia-local.invalid';
+export const BRIDGE_ORIGIN = 'https://folia-local.invalid';
+export const BRIDGE_SESSION = 'folia-native-session';
 export const sourceApiBase = (configured = ''): string => {
     if (!configured || configured === 'extension') return BRIDGE_ORIGIN;
     const url = new URL(configured);
@@ -23,6 +24,7 @@ export const createSourceFetch = (base: string, lifetime: AbortSignal) => {
             lifetime.throwIfAborted();
             return new Response(await response.text(), { status: response.status });
         }
+        if (url.searchParams.get('cookie') === BRIDGE_SESSION) url.searchParams.delete('cookie');
         const request = () => requestFoliaExtension({
             provider: 'netease',
             operation: url.pathname,

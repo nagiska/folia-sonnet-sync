@@ -13,7 +13,7 @@ export const FORMAL_MODELS = [
     {
         module: 'src/services/onlineMusic/web/android/sourceManager.ts',
         model: 'test/formal/androidSourceManager.model.test.ts',
-        invariants: '本机确认与运行中的音源一致，只有一份注册，下载结束后解除忙碌，写入失败保持原状态',
+        invariants: '本机确认与运行中的音源一致，只有一份注册，停用时禁止匿名保底，下载结束后解除忙碌，写入失败保持原状态',
     },
     {
         module: 'src/stores/useWallHandoffStore.ts',

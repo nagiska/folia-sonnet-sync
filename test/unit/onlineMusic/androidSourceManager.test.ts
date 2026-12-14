@@ -8,6 +8,7 @@ const setup = (saved: string | null = null) => {
     const host = {
         size: 2,
         available: () => true,
+        setDisabled: vi.fn(),
         read: () => saved,
         save: vi.fn((record: string | null) => { saved = record; }),
         download: vi.fn(async () => new TextEncoder().encode('ok').buffer),
@@ -49,11 +50,14 @@ describe('Android source packages', () => {
         expect(await state().disable()).toBe(true);
         expect(stop).toHaveBeenCalledTimes(1);
         const next = setup(host.read());
-        await next.state().restore();
+        const restoring = next.state().restore();
+        expect(next.host.setDisabled).toHaveBeenCalledWith(true);
+        await restoring;
         expect(next.state().status).toBe('disabled');
         expect(next.host.activate).not.toHaveBeenCalled();
         await next.state().enable();
         expect(next.host.verify).toHaveBeenCalledTimes(2);
+        expect(next.host.setDisabled).toHaveBeenLastCalledWith(false);
         await next.state().uninstall();
         expect(next.stop).toHaveBeenCalledTimes(1);
         expect(next.host.read()).toBeNull();
@@ -73,6 +77,7 @@ describe('Android source packages', () => {
         host.save.mockImplementationOnce(() => { throw new Error('quota'); });
         expect(await state().disable()).toBe(false);
         expect(state().status).toBe('enabled');
+        expect(host.setDisabled).not.toHaveBeenCalledWith(true);
         expect(stop).toHaveBeenCalledTimes(1);
     });
 

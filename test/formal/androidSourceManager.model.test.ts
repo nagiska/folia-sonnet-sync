@@ -6,12 +6,14 @@ import { explore } from './explorer';
 const setup = () => {
     let record: string | null = null;
     let active = 0;
+    let disabled = false;
     let failedSave = false;
     let finish: ((ok: boolean) => void) | undefined;
     let pending: Promise<boolean> | undefined;
     const manager = createAndroidSourceManager({
         size: 1,
         available: () => true,
+        setDisabled: value => { disabled = value; },
         read: () => record,
         save: value => {
             if (failedSave) throw new Error('Storage full');
@@ -46,6 +48,7 @@ const setup = () => {
             downloading: Boolean(finish),
             saved: record === null ? 'absent' : (JSON.parse(record) as { enabled: boolean }).enabled ? 'enabled' : 'disabled',
             active,
+            disabled,
             failedSave,
         }),
     };
@@ -67,6 +70,7 @@ it('keeps one live registration per approval and settles after each download', a
         ],
         invariants: {
             host: state => state.active === Number(state.status === 'enabled') ? null : 'unexpected registration count',
+            fallback: state => state.disabled === (state.status === 'disabled') ? null : 'fallback switch diverged',
             storage: state => state.status === state.saved ? null : 'saved approval diverged',
             waiting: state => state.busy === state.downloading ? null : 'busy without pending download',
         },

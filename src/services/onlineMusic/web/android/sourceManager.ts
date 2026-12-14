@@ -9,6 +9,7 @@ export interface SourceHost {
     available(): boolean;
     read(): string | null;
     save(record: string | null): void;
+    setDisabled(disabled: boolean): void;
     download(): Promise<ArrayBuffer>;
     verify(bytes: ArrayBuffer): Promise<string>;
     activate(code: string): Promise<Stop>;
@@ -43,6 +44,7 @@ export const createAndroidSourceManager = (host: SourceHost) => create<SourceMan
                 host.save(null);
                 stop?.();
                 stop = undefined;
+                host.setDisabled(false);
                 set({ status: 'absent' });
                 return true;
             }
@@ -62,7 +64,11 @@ export const createAndroidSourceManager = (host: SourceHost) => create<SourceMan
                 const saved: unknown = JSON.parse(record ?? 'null');
                 if (!saved || typeof saved !== 'object' || !('enabled' in saved) || typeof saved.enabled !== 'boolean'
                     || !('code' in saved) || typeof saved.code !== 'string') throw new Error('Invalid source record');
-                if (action === 'restore') enabled = saved.enabled;
+                if (action === 'restore') {
+                    enabled = saved.enabled;
+                    // The lyric fallback can start while the package is being verified. Honour an opt-out immediately.
+                    if (!enabled) host.setDisabled(true);
+                }
                 bytes = new TextEncoder().encode(saved.code).buffer;
             }
             error = 'invalid';
@@ -78,6 +84,7 @@ export const createAndroidSourceManager = (host: SourceHost) => create<SourceMan
                     throw cause;
                 }
             }
+            if (enabled || action !== 'restore') host.setDisabled(!enabled);
             stop?.();
             stop = next;
             set({ status: enabled ? 'enabled' : 'disabled' });

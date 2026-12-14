@@ -1,6 +1,7 @@
 import { checkExternalWebSourceModule } from '@/services/onlineMusic/web/externalWebSources';
 import { registerFoliumWebSource } from '@/services/onlineMusic/web/foliumWebSource';
 import { WEB_SOURCES } from '@/services/onlineMusic/web/index';
+import { createAndroidSource } from './localSource';
 import { ANDROID_SOURCE, verifyRelease } from './release';
 import { createSourceFetch, sourceApiBase } from './transport';
 
@@ -36,7 +37,7 @@ export const activateRelease = async (code: string): Promise<() => void> => {
         const ids = registerFoliumWebSource({
             package: module,
             lifetime: signal,
-            create: env => module.createSource({ ...env, web: { apiBase } }),
+            create: env => createAndroidSource(module, { ...env, web: { apiBase } }, signal),
         });
         if (ids.length !== 1 || ids[0] !== ANDROID_SOURCE.sourceId) throw new Error('Source did not register');
     } catch (error) {

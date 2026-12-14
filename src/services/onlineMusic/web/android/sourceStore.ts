@@ -1,6 +1,7 @@
 import { BRIDGE_COOKIE_STORAGE_KEYS } from '@/nativeBridge/api/cookies.js';
 import { isCapacitorAndroid } from '@/platform/runtime';
 import { listStoredKeysStartingWith, readStoredKey, removeStoredKey, setStoredString } from '@/stores/storagePrimitives';
+import { getSourceStates, setSourceStates } from '../../sourceStates';
 import { nativeHttpRequest } from '../../../nativeAndroidBridge';
 import { ANDROID_SOURCE, verifyRelease } from '@/nativeBridge/api/netease/release';
 import { createAndroidSourceManager } from './sourceManager';
@@ -21,6 +22,11 @@ export const useAndroidSourceStore = createAndroidSourceManager({
     save: record => {
         if (record === null) removeStoredKey(SOURCE_KEY);
         else setStoredString(SOURCE_KEY, record);
+    },
+    setDisabled: disabled => {
+        const { [ANDROID_SOURCE.sourceId]: previous, ...others } = getSourceStates();
+        if ((previous === 'disabled') === disabled) return;
+        setSourceStates(disabled ? { ...others, [ANDROID_SOURCE.sourceId]: 'disabled' } : others);
     },
     download: async () => {
         const response = await nativeHttpRequest(ANDROID_SOURCE.url, { headers: { Cookie: '' }, timeoutMs: 30_000 });
