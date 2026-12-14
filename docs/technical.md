@@ -97,9 +97,7 @@ windowrule {
 
 ### 后端 API
 
-本项目依赖 [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced) 提供音乐相关后端服务。
-
-如果使用前端版本的话，需要先自行部署该 API 服务。
+网页版内置两家在线音源：酷狗和 QQ 音乐，各自要一个部署好的 API 服务（见下文的 `VITE_KUGOU_API_BASE`、`VITE_QQ_API_BASE`）。网易云不随 Folia 提供：桌面版经模组市场（Awesome-Folia）安装第三方音源模组接管；网页版要用网易云或别的平台，经外部网页音源模块接入，见 [`docs/folium/web-sources.md`](folium/web-sources.md)，Docker 部署见 [`deploy/docker/README.md`](../deploy/docker/README.md) 的「接入额外的音源后端」。
 
 QQ 音乐是可选音源，由 npm 包 `@yakult-green-tea/qq-music-api` 提供，有两种部署形态。一是常驻 Node 进程（Docker 容器、裸 Node，或 Electron 主进程内嵌），功能最完整，支持手机 QQ 扫码、微信扫码和 QQ 音乐 App 扫码；后端 3.3.2 起 Folia 只显示一张 QQ 音乐 App 扫码的二维码，手机 QQ、微信、QQ 音乐 App 都能扫。二是 serverless：从 3.0.0 起该包提供 `./serverless` 导出，本仓库已内置 Cloudflare Workers 与 Vercel 两个平台的入口，把 `VITE_QQ_API_BASE` 填成 `/api/qq` 并配好 `QQ_SESSION_SECRET` 即可，不需要单独部署 API 实例。serverless 形态默认支持微信扫码，3.3.3 起也支持手机 QQ 扫码（走 QQ 互联的网页登录，不用长连接），且 `/getMusicPlay` 必须先登录；Cloudflare 可选地绑定 Durable Object（`QQ_QR_CHANNEL` → `QqQrChannel`），手机 QQ 扫码改走长连接，3.3.2 起还多一个 QQ 音乐 App 扫码。完整部署步骤与排错方法见 [QQ 音乐部署指南](qq-music-deployment.md)；Docker 镜像、卷和常驻服务细节见 [`deploy/docker/qq-api/README.md`](../deploy/docker/qq-api/README.md)。Electron 版在主进程内直接启动该包，不需要单独部署。Folia 锁定 3.3.9，包含部分公开歌单 `0/4000` 的完整重读、会员取链备用方式与下架歌曲的替代版本查询。后端也提供独立的私人 FM 接口、每日推荐历史、歌曲不喜欢、探索页首页 feed 和听歌排行。旧版本各项功能所需的最低版本见 [QQ 音乐部署指南](qq-music-deployment.md)。
 
@@ -168,12 +166,12 @@ vercel env pull .env.local
 
 | 变量名 | 描述 | 是否必需 |
 | --- | --- | --- |
-| `VITE_NETEASE_API_BASE` | 网易云音乐 API 实例地址 | 是 |
 | `VITE_KUGOU_API_BASE` | Web 版的 KuGouMusicApi 实例地址；Electron 不使用此项 | 否，默认留空 |
 | `VITE_FOLIA_API_BASE` | 自行托管的 Folia AI/歌词代理 API 根地址；Android 使用相关功能时必须为 HTTPS | 否，默认留空 |
 | `VITE_QQ_API_BASE` | QQ 音乐 API 实例地址；Cloudflare / Vercel 上可填 `/api/qq` 用本仓库内置的 serverless 入口；留空时 QQ 入口可见但不可用 | 否，默认留空 |
 | `QQ_SESSION_SECRET` | serverless 形态下加密登录态用的服务端密钥，**不加 `VITE_` 前缀**；未设置时 QQ 登录路由回 501，曲库路由仍可用 | 用 `/api/qq` 时需要 |
 | `QQ_SESSION_SECRET_PREVIOUS` | 轮换 `QQ_SESSION_SECRET` 时用来验证旧令牌，避免把所有人一次性登出 | 否 |
+| `VITE_FOLIA_WEB_SOURCES` | 网页版启动时加载的外部网页音源模块，JSON 数组 `[{"module":"…","apiBase":"…"}]`，见 [`docs/folium/web-sources.md`](folium/web-sources.md)；Electron 不使用此项 | 否，默认留空 |
 | `VITE_AI_PROVIDER` | AI 提供商，`google` 或 `openai` | 是 |
 | `GEMINI_API_KEY` | Gemini API Key | 使用 Gemini 时需要 |
 | `OPENAI_API_KEY` | OpenAI 兼容 API Key | 使用 OpenAI兼容接口 时需要 |
@@ -186,7 +184,6 @@ vercel env pull .env.local
 Gemini 示例：
 
 ```env
-VITE_NETEASE_API_BASE=http://localhost:3000
 VITE_KUGOU_API_BASE=
 VITE_FOLIA_API_BASE=
 VITE_AI_PROVIDER=google
@@ -197,22 +194,18 @@ Web 版要使用酷狗时，需要自行部署 [KuGouMusicApi](https://github.co
 
 Electron 的酷狗登录与账号刷新日志位于 `%APPDATA%\Folia\logs\kugou-provider.log`。日志只记录请求阶段、状态、字段名和错误摘要，token、Cookie、userid、dfid 会被脱敏。
 
-本机同时验收 Folia、网易云扫码和 QQ 扫码时，Vite 使用 `3000`，因此网易云 API 应改用 `3300`，QQ API 使用 `3200`。在 `folia-major/.env.local` 设置：
+本机同时验收 Folia 和 QQ 扫码时，Vite 使用 `3000`，QQ API 使用 `3200`。在 `folia-major/.env.local` 设置：
 
 ```env
-VITE_NETEASE_API_BASE=http://localhost:3300
 VITE_QQ_API_BASE=http://localhost:3200
 ```
 
-然后分别打开三个 PowerShell 窗口并保持运行：
+然后分别打开两个 PowerShell 窗口并保持运行：
 
 ```powershell
 # qq-music-api repo
 $env:PORT = '3200'
 npm start
-
-# folia-major repo：网易云 API
-npx cross-env PORT=3300 api
 
 # folia-major repo：前端
 npm run dev
@@ -223,7 +216,6 @@ npm run dev
 OpenAI 兼容接口示例：
 
 ```env
-VITE_NETEASE_API_BASE=http://localhost:3000
 VITE_AI_PROVIDER=openai
 OPENAI_API_KEY=your_api_key
 OPENAI_API_URL=https://api.deepseek.com
@@ -234,7 +226,6 @@ OPENAI_API_TEMPERATURE=0.7
 如果你使用的是 OpenAI 官方接口，也可以这样写（OpenAI 不发温度，`OPENAI_API_TEMPERATURE` 不用填）：
 
 ```env
-VITE_NETEASE_API_BASE=http://localhost:3000
 VITE_AI_PROVIDER=openai
 OPENAI_API_KEY=your_api_key
 OPENAI_API_URL=https://api.openai.com/v1
@@ -249,7 +240,14 @@ vercel dev
 
 ## Android（Capacitor 8）
 
-Android 工程位于仓库的 `android/`，使用 Capacitor 8 将 Web 产物封装为 APK 或 AAB；最低支持 Android 7 / API 24。Android 构建不注册 PWA Service Worker，也不提供本地音乐扫描。播放时由 WebView 同步 Android 系统媒体会话和媒体通知，通知带当前封面与可拖动的播放进度（进度由 WebView 周期性回报，封面在原生侧后台解码），可执行暂停/继续、上一首/下一首、进度定位以及当前平台支持时的收藏；Android 构建只配置了网易云的 API 网关（`.env.capacitor`），因此登录目前只支持网易云；QQ 音乐、酷狗需要各自的 `VITE_QQ_API_BASE` / `VITE_KUGOU_API_BASE`，波点音乐、YouTube Music、Spotify、汽水音乐的传输层走 Electron 主进程，在 Android 上标记为 runtime-unavailable 而不是报错。它不是前台媒体服务，WebView 被系统回收或设备厂商限制后台时不保证锁屏后持续播放。
+Android 工程位于仓库的 `android/`，使用 Capacitor 8 将 Web 产物封装为 APK 或 AAB；最低支持 Android 7 / API 24。Android 构建不注册 PWA Service Worker，也不提供本地音乐扫描。播放时由 WebView 同步 Android 系统媒体会话和媒体通知，通知带当前封面与可拖动的播放进度（进度由 WebView 周期性回报，封面在原生侧后台解码），可执行暂停/继续、上一首/下一首、进度定位以及当前平台支持时的收藏；QQ 音乐、酷狗使用本地桥，Apple Music 使用隐藏 WebView，网易云可经外部网页音源接入。它不是前台媒体服务，WebView 被系统回收或设备厂商限制后台时不保证锁屏后持续播放。
+
+### Android 音源迁移
+
+- 「设置 → 模组」列出 Android 兼容的推荐音源。之前在本机选过网易云、留下会话或队列记录时，启动流程也会提供安装入口。首次使用不下载第三方代码。
+- 推荐包来自 [irtrdr/folium-netease](https://github.com/irtrdr/folium-netease/releases/tag/v1.0.0) 的 `web.mjs`。下载和本地导入都先检查大小、SHA-256，每次启用和重启都重新检查，再按网页音源协议注册。应用内固定版本和摘要，更新需要重新审查。代码与播放器同一运行环境，可能访问账号和原生 API，只应安装信任的版本。桌面 ZIP（包括汽水存档版）依赖 Node 主进程，不能直接导入。
+- 包和授权只保存在本机，不跟随设置导出。保留短音源 ID 和页面存储，禁用、卸载不会删除登录和队列。重启从本地恢复，不必重新访问 GitHub。网易云默认使用 `VITE_NETEASE_API_BASE=extension`，仅在构建者明确配置 HTTPS 后端时将该平台请求交给该后端。不要使用不信任的后端。
+- 歌词动画仍按[独立的数据格式](folium/android-lyric-mods.md)解析，不能用歌词 ZIP 导入脚本。
 
 ### 工具链与配置
 
@@ -317,14 +315,13 @@ cd android
 | visualizer 模式实现 | `src/components/visualizer/<mode>/*` |
 | 歌词解析和渲染提示 | `src/utils/lyrics/*` |
 | 智能过渡（混音过渡开关背后的全部实现） | `src/services/automix/*`，先读该目录的 `README.md` |
-| 本地音乐、Navidrome、网易云服务 | `src/services/*` |
+| 本地音乐、Navidrome 服务 | `src/services/*` |
 | 共享类型和默认 tuning | `src/types.ts` |
 
 新增设置时遵守项目 skill：视觉相关设置需要进入外观页的配置导入导出；功能性设置和可执行动作需要注册到 command palette。
 
 ## 技术栈
 
-- [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)
 - React 19
 - Vite 6
 - TypeScript

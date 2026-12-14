@@ -38,7 +38,8 @@ import { registerCoverUrlRule } from '../../../utils/coverUrl';
 //
 // `proxiedCoverHosts`: the picture hosts that send no CORS headers, whose covers the web build fetches through the lyric
 // proxy (coverCache.ts). A source's covers@1 cannot say that (it has no such member): the helper adds a cover rule
-// that says only that.
+// that says only that. The relay hands back only the covers its table lists (shared/lyricProxyHosts.mjs: host and path
+// prefix); a host added here goes there too.
 
 /** A source mod's manifest as the web build reads it (sources/<id>/mod.json). */
 export interface WebSourceManifest {
@@ -68,6 +69,8 @@ export interface WebSourceEnv {
 }
 
 export interface FoliumWebSource {
+    /** Android's optional source is removable while the web view stays open. */
+    lifetime?: AbortSignal;
     package: WebSourcePackage;
     create: (env: WebSourceEnv) => FoliumSourceDef | FoliumSourceDef[];
     /** Picture hosts (`host` or `*.domain`) fetched through the lyric proxy on the web. */
@@ -98,9 +101,10 @@ const runtimeInfoOf = (manifest: WebSourceManifest): ModRuntimeInfo => ({
 });
 
 /** Registers a moved platform on the web; hands back the host ids of its sources. */
-export const registerFoliumWebSource = ({ package: source, create, proxiedCoverHosts }: FoliumWebSource): string[] => {
+export const registerFoliumWebSource = ({ package: source, create, proxiedCoverHosts, lifetime }: FoliumWebSource): string[] => {
     const { manifest, locales } = source;
     const modId = manifest.id;
+    lifetime?.throwIfAborted();
     registered.get(modId)?.();
 
     const namespace = foliumModTextNamespace(modId);
@@ -115,14 +119,32 @@ export const registerFoliumWebSource = ({ package: source, create, proxiedCoverH
         translate: (key, params) => texts.text(key, params),
         error: createFoliumSourceError,
         isPureMusicText: (text) => FOLIUM_LYRICS_HELPERS.isPureMusicText(text ?? null),
-        pageStore: createFoliumPageStore,
+        pageStore: id => {
+            if (lifetime && !manifest.sources.some(source => source.id === id)) throw new Error('Unexpected source store');
+            return createFoliumPageStore(id, lifetime);
+        },
     };
 
     markFoliumSourceMod(modId, true);
     const mod = runtimeInfoOf(manifest);
-    const defs = create(env);
-    const handles: FoliumSourceHandle[] = (Array.isArray(defs) ? defs : [defs])
-        .map((def) => registerFoliumSource({ mod, stopped: () => false }, def));
+    const handles: FoliumSourceHandle[] = [];
+    const release = () => {
+        handles.forEach((handle) => { handle.unregister(); });
+        if (lifetime) {
+            markFoliumSourceMod(modId, false);
+            Object.keys(locales).forEach(language => i18n.removeResourceBundle(language, namespace));
+        }
+    };
+    try {
+        const defs = create(env);
+        (Array.isArray(defs) ? defs : [defs]).forEach((def) => {
+            handles.push(registerFoliumSource({ mod, stopped: () => lifetime?.aborted ?? false }, def));
+        });
+    } catch (error) {
+        // All or nothing: an external module (externalWebSources.ts) may hand a definition the adapter refuses.
+        release();
+        throw error;
+    }
     const undoCovers = proxiedCoverHosts?.length ? registerCoverUrlRule({
         provider: modId,
         sized: () => null,
@@ -131,10 +153,13 @@ export const registerFoliumWebSource = ({ package: source, create, proxiedCoverH
         requestedSize: () => undefined,
         proxiedOnWeb: hostMatcher(proxiedCoverHosts),
     }) : null;
-    registered.set(modId, () => {
+    const unregister = () => {
+        lifetime?.removeEventListener('abort', unregister);
         registered.delete(modId);
         undoCovers?.();
-        handles.forEach((handle) => { handle.unregister(); });
-    });
+        release();
+    };
+    registered.set(modId, unregister);
+    lifetime?.addEventListener('abort', unregister, { once: true });
     return handles.map((handle) => handle.id);
 };

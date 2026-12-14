@@ -1,7 +1,7 @@
 import { CapacitorHttp } from '@capacitor/core';
 import { isCapacitorAndroid } from '../../../platform/runtime';
 
-// Android 的自建 API 使用原生 HTTP；由 web/netease.ts 注入音源，音源本身不依赖 Capacitor。
+// Android 的自建 API 使用原生 HTTP；由 web/android/netease/transport.ts 注入音源，音源本身不依赖 Capacitor。
 
 type NeteaseHttpResponse = Pick<Response, 'status' | 'ok' | 'text' | 'json'>;
 

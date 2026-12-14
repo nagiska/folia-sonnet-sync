@@ -44,54 +44,6 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('local bridge injection', () => {
-    it('keeps an existing NetEase login without registering a guest', async () => {
-        storage.set('netease:cookie', 'MUSIC_U=old-account');
-        const handler = vi.fn(async () => ({ code: 200, data: [] }));
-        const { createSource } = await import('../../../sources/netease/core');
-        createSource({ ...envOf('netease'), web: { apiBase: 'extension', bridge: bridgeOf(handler) } });
-        const { neteaseApi } = await import('../../../sources/netease/core/netease');
-        await neteaseApi.getSongUrl(1);
-        expect(handler).toHaveBeenCalledTimes(1);
-        expect(handler).toHaveBeenCalledWith(expect.objectContaining({
-            path: '/song/url/v1', query: expect.objectContaining({ cookie: 'MUSIC_U=old-account' }),
-        }));
-        expect(fetch).not.toHaveBeenCalled();
-    });
-
-    it('rejects an empty NetEase bridge answer as an invalid response', async () => {
-        storage.set('netease:cookie', 'MUSIC_U=old-account');
-        const { createSource } = await import('../../../sources/netease/core');
-        createSource({ ...envOf('netease'), web: { apiBase: 'extension', bridge: bridgeOf(async () => null) } });
-        const { neteaseApi } = await import('../../../sources/netease/core/netease');
-        await expect(neteaseApi.getSongUrl(1)).rejects.toMatchObject({ code: 'invalid-response' });
-        expect(fetch).not.toHaveBeenCalled();
-    });
-
-    it('shares one NetEase guest registration across concurrent requests', async () => {
-        const handler = vi.fn(async (request: BridgeRequest) => request.operation === '/register/anonimous'
-            ? { cookie: 'MUSIC_A=guest' } : { code: 200, data: [] });
-        const { createSource } = await import('../../../sources/netease/core');
-        createSource({ ...envOf('netease'), web: { apiBase: 'extension', bridge: bridgeOf(handler) } });
-        const { neteaseApi } = await import('../../../sources/netease/core/netease');
-        await Promise.all([neteaseApi.getSongUrl(1), neteaseApi.getSongUrl(2)]);
-        expect(handler.mock.calls.filter(([request]) => request.operation === '/register/anonimous')).toHaveLength(1);
-        expect(storage.get('netease:anonymous_cookie')).toBe('MUSIC_A=guest');
-        expect(fetch).not.toHaveBeenCalled();
-    });
-
-    it('clears a rejected NetEase guest and registers a fresh one next time', async () => {
-        storage.set('netease:anonymous_cookie', 'MUSIC_A=expired');
-        const handler = vi.fn(async (request: BridgeRequest) => request.operation === '/register/anonimous'
-            ? { cookie: 'MUSIC_A=fresh' } : request.query?.cookie === 'MUSIC_A=expired' ? { code: 301 } : { code: 200, data: [] });
-        const { createSource } = await import('../../../sources/netease/core');
-        createSource({ ...envOf('netease'), web: { apiBase: 'extension', bridge: bridgeOf(handler) } });
-        const { neteaseApi } = await import('../../../sources/netease/core/netease');
-        await neteaseApi.getSongUrl(1);
-        expect(storage.has('netease:anonymous_cookie')).toBe(false);
-        await neteaseApi.getSongUrl(2);
-        expect(storage.get('netease:anonymous_cookie')).toBe('MUSIC_A=fresh');
-    });
-
     it('keeps QQ confirmation cookies returned inside session.cookie', async () => {
         const handler = vi.fn(async () => ({ code: 803, session: { cookie: 'qqmusic_session=confirmed' } }));
         const { createSource } = await import('../../../sources/qq/core');

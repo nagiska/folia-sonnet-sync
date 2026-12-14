@@ -33,7 +33,7 @@ Lyrics Reimagined // 辞曲新境
 
 ## 项目简介
 
-Folia是一个以全屏沉浸式歌词播放为核心的在线音乐播放器，支持网易云、酷狗、QQ 音乐、Navidrome 和本地音乐库，桌面端还支持波点音乐、YouTube Music、Spotify 和汽水音乐，通过智能歌词匹配，AI生成配色主题，以及多种全屏歌词动画为用户提供独特的听歌体验。
+Folia是一个以全屏沉浸式歌词播放为核心的在线音乐播放器，支持酷狗、QQ 音乐、Navidrome 和本地音乐库，桌面端还支持波点音乐、YouTube Music 和 Spotify，并可经音源模组接入更多平台（网易云由第三方音源模组提供，可在模组市场安装），通过智能歌词匹配，AI生成配色主题，以及多种全屏歌词动画为用户提供独特的听歌体验。
 
 提供基于Electron的 windows/ macOS/ Linux 桌面端版本与基于 Node.js 的 Web 版本，支持多平台部署。
 
@@ -56,7 +56,7 @@ Folia是一个以全屏沉浸式歌词播放为核心的在线音乐播放器，
 在浏览器里直接试用：[folia-ce.cn](https://folia-ce.cn/)
 
 > [!NOTE]
-> 这是社区部署的演示站，仅供体验，部署来源为 [folia-ce/folia-web](https://github.com/folia-ce/folia-web)。它包含社区作者自己的改动，与官方 Web 版并不完全一致；使用中遇到问题请反馈到该社区仓库。长期使用建议下载桌面版或自行部署。
+> 这是社区部署的演示站，仅供体验，部署来源为 [furry-maimai-fork/folia-web](https://github.com/furry-maimai-fork/folia-web)。它包含社区作者自己的改动，与官方 Web 版并不完全一致；使用中遇到问题请反馈到该社区仓库。长期使用建议下载桌面版或自行部署。
 
 ### 演示视频
 
@@ -160,15 +160,16 @@ Vercel 与 Cloudflare 上的 QQ 音乐不再需要额外部署一个常驻 API �
 
 ## Android（Capacitor）
 
-本仓库是 Folia-major 的 Android 打包分支，当前代码已同步上游 **v0.8.2**，在保留 Capacitor 工程的前提下做了 Android 专用适配：
+本仓库是 Folia-major 的 Android 打包分支，当前代码已同步上游 **v0.8.3**，在保留 Capacitor 工程的前提下做了 Android 专用适配：
 
 - **APK 下载**：到本仓库 [Releases](https://github.com/nagiska/folia-sonnet-sync/releases/latest) 取最新调试包；每次默认分支构建也会在 `Android Build` 工作流里留一份产物。
 - **全面屏**：安全区由原生 `FoliaWindow` / `FoliaWindowInsets` 统一注入 `--folia-safe-area-*`，播放页隐藏系统栏、边缘滑动唤出。
 - **横屏界面缩放**：手机横屏自动进紧凑档——rem 基准整体缩小、面板顶边距与安全区收回，播放面板和弹出的选择器在矮屏上放得下；竖屏与平板不受影响。
 - **系统媒体通知**：显示当前封面与可拖动的播放进度，支持暂停/继续、上一首/下一首、进度定位，以及当前歌曲可用时的收藏。它不是 Android 前台媒体服务，WebView 被系统回收或设备厂商限制后台时不保证锁屏后持续播放。
-- **本地登录**：`.env.capacitor` 里的 `VITE_*_API_BASE` 全部写成 `extension`，请求交给 App 内置的 `src/nativeBridge`——网易云自己加密直连，QQ 音乐与酷狗走内置接口实现，都不需要部署 API 服务器。v0.8.2 已接入 Folium 2 音源模组：通过 env 注入本地桥，原有登录会话键保持不变。
+- **本地登录**：QQ 音乐与酷狗使用内置 Android 桥。网易云改为用户选择安装的第三方音源，默认通过同一座本机桥请求，继续使用原有的登录会话键。
+- **升级到 0.8.3**：用过网易云的用户可在启动提示中选择「下载并启用」。也可到「设置 → 模组」安装、禁用或卸载。GitHub 下载不通时，可从 [folium-netease v1.0.0](https://github.com/irtrdr/folium-netease/releases/tag/v1.0.0) 取得原始 `web.mjs`，用「选择 web.mjs」导入。禁用或卸载保留账号数据和歌单。只在信任作者时启用，详见[音源说明](docs/technical.md#androidcapacitor-8)。
 - **Apple Music**：`FoliaAppleMusic` 插件在 App 内开一个隐藏 WebView 跑 `music.apple.com`，登录、搜索、歌单与播放都在里面，接口形状与桌面版 companion 一致。
-- **登录支持**：网易云、QQ 音乐、酷狗、Apple Music。波点音乐暂缺（需要原生回环转发音频）；YouTube Music、Spotify、汽水音乐走桌面主进程，Android 上不列出。
+- **登录支持**：网易云（需单独安装）、QQ 音乐、酷狗、Apple Music。波点音乐暂缺（需要原生回环转发音频）；YouTube Music、Spotify、汽水音乐走桌面主进程，Android 上不列出。
 - **不支持**：本地音乐扫描，以及桌面端专属能力（HiFi / mpv 播放引擎、遥控窗口、壁纸模式等）。
 
 ```bash
@@ -210,7 +211,7 @@ Linux 包、Wayland / Hyprland 遥控窗和桌面端细节见 [技术与开发�
 | 方式 | 说明 |
 | --- | --- |
 | **PWA（推荐）** | 部署 Web 版本或自托管版本后，在 Chrome for Android / iOS Safari 中将网页添加到主屏幕，即可作为 PWA 应用使用。 |
-| **社区移植版（Android）** | [folia-ce/folia-sonnet](https://github.com/folia-ce/folia-sonnet) · [whycfawa/folia-android](https://github.com/whycfawa/folia-android) |
+| **社区移植版（Android）** | [furry-maimai-fork/folia-lite](https://github.com/furry-maimai-fork/folia-lite) · [whycfawa/folia-android](https://github.com/whycfawa/folia-android) |
 | **自行打包（Android）** | 有一定技术基础的用户可以用 Capacitor 将 Web 版本打包为可安装的 APK，参考示范仓库 [chthollyphile/folia-sonnet](https://github.com/chthollyphile/folia-sonnet)。 |
 
 > [!NOTE]
@@ -225,7 +226,7 @@ Linux 包、Wayland / Hyprland 遥控窗和桌面端细节见 [技术与开发�
 ## 模组系统（Folium 2）
 
 > [!NOTE]
-> 桌面版的完整模组系统在 Folium 2 起默认开启，但只装、只跑官方签名的音源模组；其它模组要先在「设置 → 模组」里打开「社区模组」。Android 仅支持从本机安装[适配的社区歌词动画 ZIP](docs/folium/android-lyric-mods.md)，不执行桌面模组代码。
+> 桌面版的完整模组系统在 Folium 2 起默认开启，但只装、只跑官方签名的音源模组；其它模组要先在「设置 → 模组」里打开「社区模组」。Android 支持指定版本的第三方网页音源和[本地社区歌词动画 ZIP](docs/folium/android-lyric-mods.md)。桌面端 ZIP 依赖 Electron，无法在 Android 上直接使用。
 
 Folium 是 Folia 的模组平台。模组可以添加新的歌词动画模式和背景类型、在播放页上叠加内容、给进度条加按钮和标记、注册命令与设置分区、在歌词显示前改写歌词，也可以通过 Node 入口调用 ffmpeg 等本地能力。模组以可信代码运行，每个模组在启用前都要在原生窗口中确认，文件变化后需要重新确认。
 
@@ -254,7 +255,7 @@ Folia 提供了可选的官方同步服务端 `sync-server`，用于在多个设
 
 ## 本地音乐与匹配说明
 
-Folia 会读取音频文件元数据、同目录歌词和封面，并可通过网易云、QQ 音乐或酷狗音乐补全歌曲信息。自动匹配按网易云、QQ、酷狗依次回退；匹配不准确时，可以手动选择候选、恢复首次导入的本地信息，或进一步合并、拆分艺术家与专辑实体。
+Folia 会读取音频文件元数据、同目录歌词和封面，并可通过已启用的在线音源（例如 QQ 音乐、酷狗音乐）补全歌曲信息。自动匹配按音源顺序依次回退；匹配不准确时，可以手动选择候选、恢复首次导入的本地信息，或进一步合并、拆分艺术家与专辑实体。
 
 完整的导入、重扫、匹配、实体编辑、歌单、缓存和故障排查说明见 [本地音乐库管理](docs/local-library-management.md)。
 
@@ -285,7 +286,7 @@ Folia 会读取音频文件元数据、同目录歌词和封面，并可通过�
 特别感谢以下项目和资源：
 
 - [chenmozhijin/LDDC](https://github.com/chenmozhijin/LDDC)
-- [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)
+- [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)（Folia 曾用它作网易云的后端）
 - [chenglou/pretext](https://github.com/chenglou/pretext)
 - [MakcRe/KuGouMusicApi](https://github.com/MakcRe/KuGouMusicApi)
 - [paper-design/shaders](https://github.com/paper-design/shaders)

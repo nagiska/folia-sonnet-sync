@@ -7,6 +7,7 @@ on:
       - synchronize
       - reopened
       - ready_for_review
+  # Android 独立迁移分支在推送时验证完整测试，不依赖已打开的 PR。
   # main 上也跑一次，唯一目的是把 node_modules 缓存写进 base 分支的 scope。Actions 的缓存
   # 作用域规则是「PR 能读 base 分支的缓存，分支之间互相不可见」，而这个 workflow 原本只在
   # pull_request 触发，于是缓存只会写进各个 PR 自己的 scope 并随 PR 合并作废——每个新分支、
@@ -14,6 +15,7 @@ on:
   push:
     branches:
       - main
+      - 'sync/android-v*'
 
 permissions:
   contents: read

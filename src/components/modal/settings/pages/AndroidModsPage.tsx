@@ -5,12 +5,13 @@ import { ANDROID_MOD_MAX_ARCHIVE_BYTES, AndroidModImportError, parseAndroidLyric
 import { isAndroidModEnabled, useAndroidModsStore, type AndroidModChange, type InstalledAndroidMod } from '@/mods/android/modStore';
 import ConfirmDialog from '../../../shared/ConfirmDialog';
 import { Button, Group, Row, option, useSettingsKitTheme, type SettingsGroupDef } from '../kit';
+import { AndroidSourceGroup, SOURCE_OPTION } from './AndroidSourceGroup';
 
-// Android exposes local data packages only; it does not open the desktop installer or market.
+// Data ZIPs and verified source modules have distinct loaders and approvals.
 
 const MODS: SettingsGroupDef = { id: 'androidLyricMods', titleKey: 'mods.android.title', available: isCapacitorAndroid };
 const IMPORT = option(MODS, 'androidLyricModImport', 'mods.android.install');
-export const ANDROID_MOD_OPTIONS = [IMPORT];
+export const ANDROID_MOD_OPTIONS = [SOURCE_OPTION, IMPORT];
 
 type Notice = AndroidModChange | AndroidModImportErrorCode | 'readError';
 type Pending = { kind: 'enable' | 'uninstall'; entry: InstalledAndroidMod };
@@ -50,6 +51,7 @@ const AndroidModsPage: React.FC = () => {
 
     return (
         <>
+            <AndroidSourceGroup />
             <Group def={MODS}>
                 <Row option={IMPORT} hint={t('mods.android.installHint')}>
                     <input

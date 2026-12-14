@@ -1,97 +1,89 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createFoliumSourceError } from '@/mods/folium/sources/errors';
-import { createFoliumI18n } from '@/mods/folium/sources/i18n';
+import { createSourceFetch, sourceApiBase } from '@/services/onlineMusic/web/android/netease/transport';
+import { NATIVE_NETEASE_HOST } from '@/services/onlineMusic/web/neteaseHttp';
 
-// 原生 HTTP 通过 env 注入新版音源，保留旧登录与匿名会话，并且不接管其他 API 主机。
-
-const transport = vi.hoisted(() => ({ nativeGet: vi.fn(), isAndroid: vi.fn() }));
+// The external web module sends the session via the URL. Only the selected backend or local adapter may see it.
+const transport = vi.hoisted(() => ({ nativeGet: vi.fn(), isAndroid: vi.fn(), bridge: vi.fn() }));
 vi.mock('@capacitor/core', () => ({ CapacitorHttp: { get: transport.nativeGet } }));
+vi.mock('@/services/foliaExtensionBridge', () => ({ requestFoliaExtension: transport.bridge }));
 vi.mock('@/platform/runtime', () => ({ isCapacitorAndroid: transport.isAndroid }));
 
-import { fetchNeteaseResponse, NATIVE_NETEASE_HOST } from '@/services/onlineMusic/web/neteaseHttp';
+const base = sourceApiBase('extension');
+const session = 'MUSIC_U=test-session; __csrf=test-csrf';
+const route = '/song/url/v1?id=347230&cookie=' + encodeURIComponent(session);
 
-const API_BASE = `https://${NATIVE_NETEASE_HOST}`;
-const storage = new Map<string, string>();
-const loadApi = async () => {
-    const { createSource } = await import('../../../sources/netease/core');
-    const texts = createFoliumI18n(key => key);
-    createSource({
-        modId: 'netease',
-        call: async () => { throw new Error('No desktop RPC in this test'); },
-        text: texts.key,
-        translate: texts.text,
-        error: createFoliumSourceError,
-        isPureMusicText: () => false,
-        pageStore: () => ({
-            get: key => storage.get(key) ?? null,
-            set: (key, value) => { if (value === null) storage.delete(key); else storage.set(key, value); },
-            keys: () => [...storage.keys()],
-        }),
-        web: { apiBase: API_BASE, fetch: fetchNeteaseResponse },
-    });
-    return (await import('../../../sources/netease/core/netease')).neteaseApi;
-};
+beforeEach(() => {
+    vi.resetAllMocks();
+    transport.isAndroid.mockReturnValue(true);
+    vi.stubGlobal('fetch', vi.fn());
+});
+afterEach(() => { vi.unstubAllGlobals(); });
 
-describe('NetEase native HTTP transport', () => {
-    beforeEach(() => {
-        vi.resetModules();
-        vi.resetAllMocks();
-        storage.clear();
-        transport.isAndroid.mockReturnValue(true);
-        vi.stubGlobal('fetch', vi.fn());
-    });
-    afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
-
-    it('keeps the stored login cookie when requesting a playback URL through native HTTP', async () => {
-        storage.set('cookie', 'MUSIC_U=test-session; __csrf=test-csrf');
-        transport.nativeGet.mockResolvedValue({ status: 200, data: { code: 200, data: [{ url: 'https://music.example/song.mp3' }] } });
-        const result = await (await loadApi()).getSongUrl(347230);
-        const request = transport.nativeGet.mock.calls[0][0];
-        const url = new URL(request.url);
-        expect(url.origin).toBe(API_BASE);
-        expect(url.pathname).toBe('/song/url/v1');
-        expect(url.searchParams.get('cookie')).toBe('MUSIC_U=test-session; __csrf=test-csrf');
-        expect(request.headers['ngrok-skip-browser-warning']).toBe('true');
-        expect(result.data[0].url).toBe('https://music.example/song.mp3');
+describe('mobile web source transport', () => {
+    it('keeps the old session in the local bridge, including the exact route and song id', async () => {
+        const request = createSourceFetch(base, new AbortController().signal);
+        transport.bridge.mockResolvedValue({ code: 200, data: [] });
+        expect(await (await request(base + route)).json()).toEqual({ code: 200, data: [] });
+        expect(transport.bridge).toHaveBeenCalledWith(expect.objectContaining({
+            provider: 'netease', operation: '/song/url/v1', path: '/song/url/v1',
+            query: { cookie: session, id: '347230' },
+        }));
         expect(fetch).not.toHaveBeenCalled();
-    });
-
-    it('uses native HTTP for first anonymous registration and the following request', async () => {
-        transport.nativeGet
-            .mockResolvedValueOnce({ status: 200, data: '{"code":200,"cookie":"MUSIC_A=anonymous"}' })
-            .mockResolvedValueOnce({ status: 200, data: { code: 200, data: [{ url: 'https://music.example/song.mp3' }] } });
-        await (await loadApi()).getSongUrl(347230);
-        expect(transport.nativeGet).toHaveBeenCalledTimes(2);
-        expect(new URL(transport.nativeGet.mock.calls[0][0].url).pathname).toBe('/register/anonimous');
-        expect(new URL(transport.nativeGet.mock.calls[1][0].url).searchParams.get('cookie')).toBe('MUSIC_A=anonymous');
-        expect(storage.get('anonymous_cookie')).toBe('MUSIC_A=anonymous');
-        expect(fetch).not.toHaveBeenCalled();
-    });
-
-    it('preserves non-JSON HTTP diagnostics', async () => {
-        transport.nativeGet.mockResolvedValue({ status: 502, data: '<html>tunnel offline</html>' });
-        await expect((await loadApi()).getLoginStatus()).rejects.toMatchObject({
-            httpStatus: 502, message: expect.stringContaining('returned HTTP 502 without a JSON body'),
-        });
-    });
-
-    it('tags native connection failures as network failures', async () => {
-        transport.nativeGet.mockRejectedValue(new Error('connection timed out'));
-        await expect((await loadApi()).getLoginStatus()).rejects.toMatchObject({ networkFailure: true });
-    });
-
-    it.each([
-        [false, `${API_BASE}/login/status`],
-        [true, 'https://api.example.com/login/status'],
-        [true, `https://${NATIVE_NETEASE_HOST}.example.com/login/status`],
-        [true, '/netease/login/status'],
-    ])('preserves browser fetch for Android=%s and URL=%s', async (android, url) => {
-        transport.isAndroid.mockReturnValue(android);
-        const response = new Response('{"code":200}');
-        vi.mocked(fetch).mockResolvedValue(response);
-        const options = { credentials: 'include' as const };
-        expect(await fetchNeteaseResponse(url, options)).toBe(response);
-        expect(fetch).toHaveBeenCalledWith(url, options);
         expect(transport.nativeGet).not.toHaveBeenCalled();
+    });
+
+    it('shares in-flight guest registration and allows a fresh one after it settles', async () => {
+        const request = createSourceFetch(base, new AbortController().signal);
+        const register = () => request(base + '/register/anonimous?timestamp=123');
+        transport.bridge.mockResolvedValue({ cookie: 'MUSIC_A=guest' });
+        const responses = await Promise.all([register(), register()]);
+        expect(transport.bridge).toHaveBeenCalledTimes(1);
+        for (const response of responses) expect(await response.json()).toEqual({ cookie: 'MUSIC_A=guest' });
+        await register();
+        expect(transport.bridge).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([null, { __foliaBridgeError: 'AUTH_REQUIRED' }])('never falls back to a server on bridge failure (%o)', async answer => {
+        transport.bridge.mockResolvedValue(answer);
+        await expect(createSourceFetch(base, new AbortController().signal)(base + route)).rejects.toThrow('Local source');
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('rejects other hosts, unsafe configuration, and late results after unloading', async () => {
+        const controller = new AbortController();
+        const request = createSourceFetch(base, controller.signal);
+        await expect(request(base + '.example.org' + route)).rejects.toThrow('Unexpected');
+        expect(() => sourceApiBase('http://example.org')).toThrow();
+        expect(() => sourceApiBase('https://user@example.org')).toThrow();
+        transport.bridge.mockResolvedValue({ code: 200 });
+        const pending = request(base + route);
+        controller.abort();
+        await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+        await expect(request(base + route)).rejects.toMatchObject({ name: 'AbortError' });
+        expect(transport.bridge).toHaveBeenCalledTimes(1);
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('preserves the explicitly configured HTTPS native host and non-JSON responses', async () => {
+        const host = sourceApiBase('https://' + NATIVE_NETEASE_HOST + '/');
+        const request = createSourceFetch(host, new AbortController().signal);
+        transport.nativeGet.mockResolvedValue({ status: 502, data: '<html>offline</html>' });
+        const result = await request(host + route);
+        expect(result.status).toBe(502);
+        expect(await result.text()).toBe('<html>offline</html>');
+        expect(transport.nativeGet).toHaveBeenCalledWith(expect.objectContaining({
+            url: host + route, headers: expect.objectContaining({ 'ngrok-skip-browser-warning': 'true' }),
+        }));
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('uses browser fetch only for the selected alternative HTTPS API', async () => {
+        const host = sourceApiBase('https://api.example.com/demo');
+        const request = createSourceFetch(host, new AbortController().signal);
+        vi.mocked(fetch).mockResolvedValue(new Response('{"code":200}'));
+        expect(await (await request(host + route)).json()).toEqual({ code: 200 });
+        expect(fetch).toHaveBeenCalledWith(host + route, {});
+        expect(transport.nativeGet).not.toHaveBeenCalled();
+        expect(transport.bridge).not.toHaveBeenCalled();
     });
 });

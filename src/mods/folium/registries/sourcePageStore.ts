@@ -23,7 +23,7 @@ const OLD_NETEASE_ANONYMOUS_COOKIE_KEY = 'netease_anonymous_cookie';
 
 interface MovedPageKey { key: string; read: () => string | null; remove: () => void }
 
-// Each old name read and removed by its own constant: D507 (dev/dedicatus/storageKeys.mjs) finds a key's uses that way.
+// Each old name read and removed by its own constant: D507 (its scan; the names are registered in src/services/settingsTransfer/settingDestinations.ts) finds a key's uses that way.
 const MOVED_PAGE_KEYS: Readonly<Record<string, readonly MovedPageKey[]>> = Object.freeze({
     ytm: [{ key: 'account', read: () => readStoredString(OLD_YTM_ACCOUNT_KEY), remove: () => { removeStoredKey(OLD_YTM_ACCOUNT_KEY); } }],
     netease: [
@@ -31,6 +31,10 @@ const MOVED_PAGE_KEYS: Readonly<Record<string, readonly MovedPageKey[]>> = Objec
         { key: 'anonymous_cookie', read: () => readStoredString(OLD_NETEASE_ANONYMOUS_COOKIE_KEY), remove: () => { removeStoredKey(OLD_NETEASE_ANONYMOUS_COOKIE_KEY); } },
     ],
 });
+
+/** Check for pre-Folium data without copying or deleting it before a takeover is approved. */
+export const hasOldPageKeys = (sourceId: string): boolean => Object.hasOwn(MOVED_PAGE_KEYS, sourceId)
+    && MOVED_PAGE_KEYS[sourceId].some(({ read }) => read() !== null);
 
 const moveOldKeys = (sourceId: string) => {
     const moved = Object.hasOwn(MOVED_PAGE_KEYS, sourceId) ? MOVED_PAGE_KEYS[sourceId] : [];
@@ -67,7 +71,8 @@ export const forgetOldPageKeys = (sourceId: string): number => {
 };
 
 /** The synchronous store of source `sourceId`. */
-export const createFoliumPageStore = (sourceId: string): FoliumSourcePageStore => {
+export const createFoliumPageStore = (sourceId: string, lifetime?: AbortSignal): FoliumSourcePageStore => {
+    lifetime?.throwIfAborted();
     const prefix = foliumPageStoreKey(sourceId, '');
     const checked = (key: unknown): string => {
         if (typeof key !== 'string' || !PAGE_STORE_KEY.test(key)) {
@@ -77,8 +82,9 @@ export const createFoliumPageStore = (sourceId: string): FoliumSourcePageStore =
     };
     moveOldKeys(sourceId);
     return Object.freeze({
-        get: (key: string) => readStoredString(checked(key)),
+        get: (key: string) => lifetime?.aborted ? null : readStoredString(checked(key)),
         set: (key: string, value: string | null) => {
+            if (lifetime?.aborted) return;
             const at = checked(key);
             const given: unknown = value;
             if (given !== null && typeof given !== 'string') throw new TypeError('pageStore.set: a value is a string, or null to remove it');
@@ -89,6 +95,6 @@ export const createFoliumPageStore = (sourceId: string): FoliumSourcePageStore =
                 console.warn(`[Folium] pageStore ${sourceId}: could not write ${key}`, error);
             }
         },
-        keys: () => listStoredKeysStartingWith([prefix]).map((name) => name.slice(prefix.length)),
+        keys: () => lifetime?.aborted ? [] : listStoredKeysStartingWith([prefix]).map((name) => name.slice(prefix.length)),
     });
 };

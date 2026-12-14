@@ -16,8 +16,14 @@ import { installSourceSwitchCommands } from './components/command-palette/source
 import { installSongNoteTagCommands } from './components/command-palette/songNoteTagCommandsInstaller';
 import { isModsBridgeAvailable } from './mods/ipc';
 import { startAndroidLyricMods } from './mods/android/modRuntime';
+import { FOLIUM_SHARED_LIMITS } from './mods/folium/shared';
 import { registerWebSources } from './services/onlineMusic/web';
+import { isCapacitorAndroid } from './platform/runtime';
+import { useAndroidSourceStore } from './services/onlineMusic/web/android/sourceStore';
+import { startExternalWebSources, waitForWebSources } from './services/onlineMusic/web/externalWebSources';
 import { noteFoliumFirstScreenMounted, startFoliumForMainWindow } from './mods/runtime/mainWindowStart';
+import { installLyricFallbackPolicy } from './services/lyricFallback/policy';
+import { registerLyricFallbackPlatforms } from './services/lyricFallback/register';
 import { installNativeDragGuard } from './utils/nativeDragGuard';
 import { prewarmSavedVisualizer, prewarmVisualizersWhenIdle } from './components/visualizer/prewarmVisualizers';
 import { bootNavidromeServerPreset } from './services/navidromeServerPreset';
@@ -42,9 +48,10 @@ import './stores/useMotionSettingsStore';
 // So the first screen waits for the mods' clients, but not for long: all of
 // them together get FIRST_SCREEN_MOD_WAIT_MS. A mod that is not up by then
 // keeps starting behind the first screen, and its saved style or background
-// comes back when it is (src/mods/runtime/mainWindowStart.ts). The cap is here
-// and nowhere else: the export window waits for its mods in full.
-const FIRST_SCREEN_MOD_WAIT_MS = 1500;
+// comes back when it is (src/mods/runtime/mainWindowStart.ts). Only this window
+// applies the cap: the export window waits for its mods in full. The number is
+// the standard class's in foliumShared.json (limits.standard.start.firstScreenMs).
+const FIRST_SCREEN_MOD_WAIT_MS = FOLIUM_SHARED_LIMITS.standard.start.firstScreenMs;
 
 // #394: with a selection on the page, native drag-and-drop would hijack slider gestures. Installed
 // here, for every surface this bundle mounts, rather than inside App so the remote-control and OBS
@@ -53,7 +60,7 @@ installNativeDragGuard();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
-  throw new Error("Could not find root element to mount to");
+    throw new Error('Could not find root element to mount to');
 }
 
 const root = ReactDOM.createRoot(rootElement);
@@ -81,30 +88,44 @@ const FirstScreenMounted: React.FC<{ children: React.ReactNode }> = ({ children 
 
 const renderApp = () => root.render(
     <React.StrictMode>
-      <AppSplashGate>
-        {isNowPlayingObsSource
-          ? <ObsNowPlayingSourceApp />
-          : isPlayerCapObsSource
-            ? <ObsPlayerCapSourceApp />
-            : isObsBrowserSource
-              ? <ObsBrowserSourceApp />
-              : isRemoteControl
-                ? <RemoteControlApp />
-                : isPerfCheckSurface
-                  ? <React.Suspense fallback={null}><PerfCheckApp /></React.Suspense>
-                  : <FirstScreenMounted><App /></FirstScreenMounted>}
-      </AppSplashGate>
+        <AppSplashGate>
+            {isNowPlayingObsSource
+                ? <ObsNowPlayingSourceApp />
+                : isPlayerCapObsSource
+                    ? <ObsPlayerCapSourceApp />
+                    : isObsBrowserSource
+                        ? <ObsBrowserSourceApp />
+                        : isRemoteControl
+                            ? <RemoteControlApp />
+                            : isPerfCheckSurface
+                                ? <React.Suspense fallback={null}><PerfCheckApp /></React.Suspense>
+                                : <FirstScreenMounted><App /></FirstScreenMounted>}
+        </AppSplashGate>
     </React.StrictMode>
-  );
+);
 
 // Library suites declare their chrome actions in their manifests; the palette cannot import the
 // registry, so the commands are put into its list here, before anything renders (main window only,
 // like the mod commands below). A clashing execute shortcut throws here, at startup.
 if (isMainApp) installLibrarySuiteChromeCommands();
-// The web build has no mod runtime: its three platforms are registered here, in every window, before
+// The web build has no mod runtime: its bundled platforms are registered here, in every window, before
 // anything renders (Folium 2.0 plan §8, services/onlineMusic/web/). The desktop gets them from their source mods.
 if (!isModsBridgeAvailable()) registerWebSources();
 if (isMainApp) startAndroidLyricMods();
+// Then the external web sources the deployer configured (services/onlineMusic/web/externalWebSources.ts): they
+// register once their modules arrive, and the first screen waits for them as long as the desktop's waits for its
+// source mods.
+const loadWebSources = () => {
+    if (isModsBridgeAvailable()) return Promise.resolve();
+    const budget = FOLIUM_SHARED_LIMITS.source.start.firstScreenMs;
+    if (isCapacitorAndroid()) return waitForWebSources(useAndroidSourceStore.getState().restore(), budget);
+    return startExternalWebSources(budget);
+};
+const externalWebSourcesUp = loadWebSources();
+// The anonymous lyric fallback's policy (services/lyricFallback/policy.ts): main window only, the one with source states.
+if (isMainApp) installLyricFallbackPolicy();
+// Then the platforms it may stand in for that this build carries (services/lyricFallback/register.ts), asked only through it.
+if (isMainApp) registerLyricFallbackPlatforms();
 // One search command per registered online source (no default platform), put in again when the sources change.
 if (isMainApp) installProviderSearchCommands();
 // One command per state each source can be switched to (Settings → Sources), following the main process's states.
@@ -136,7 +157,7 @@ const bootNavidrome = async () => {
 };
 
 // allSettled：mod 加载失败也要等预置写完再渲染，失败原因单独打出来，不吞掉。
-void Promise.allSettled([bootFolium(), bootNavidrome()])
+void Promise.allSettled([bootFolium(), bootNavidrome(), externalWebSourcesUp])
     .then(([folium, navidrome]) => {
         if (folium.status === 'rejected') console.error('[Bootstrap] Folium boot failed:', folium.reason);
         if (navidrome.status === 'rejected') console.warn('[Navidrome] Server preset boot failed:', navidrome.reason);
