@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAndroidSourceManager } from '@/services/onlineMusic/web/android/sourceManager';
-import { ANDROID_SOURCE, verifyRelease } from '@/services/onlineMusic/web/android/netease/release';
+import { ANDROID_SOURCE, verifyRelease } from '@/nativeBridge/api/netease/release';
 
 // Exercise persistence separately from the real module. No network or user data is involved.
 const setup = (saved: string | null = null) => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSourceFetch, sourceApiBase } from '@/services/onlineMusic/web/android/netease/transport';
-import { NATIVE_NETEASE_HOST } from '@/services/onlineMusic/web/neteaseHttp';
+import { createSourceFetch, sourceApiBase } from '@/nativeBridge/api/netease/transport';
+import { NATIVE_NETEASE_HOST } from '@/nativeBridge/api/netease/http';
 
 // The external web module sends the session via the URL. Only the selected backend or local adapter may see it.
 const transport = vi.hoisted(() => ({ nativeGet: vi.fn(), isAndroid: vi.fn(), bridge: vi.fn() }));

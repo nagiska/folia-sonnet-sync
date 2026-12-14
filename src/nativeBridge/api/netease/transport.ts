@@ -1,5 +1,5 @@
-import { requestFoliaExtension } from '../../../../foliaExtensionBridge';
-import { fetchNeteaseResponse } from '../../neteaseHttp';
+import { requestFoliaExtension } from '@/services/foliaExtensionBridge';
+import { fetchNeteaseResponse } from './http';
 
 // Only the verified module's lexical fetch sees this address. A bridge failure must never send a session to the network.
 const BRIDGE_ORIGIN = 'https://folia-local.invalid';

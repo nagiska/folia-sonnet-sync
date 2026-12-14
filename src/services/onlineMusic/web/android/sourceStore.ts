@@ -1,7 +1,7 @@
 import { isCapacitorAndroid } from '@/platform/runtime';
 import { readStoredKey, removeStoredKey, setStoredString } from '@/stores/storagePrimitives';
 import { nativeHttpRequest } from '../../../nativeAndroidBridge';
-import { ANDROID_SOURCE, verifyRelease } from './netease/release';
+import { ANDROID_SOURCE, verifyRelease } from '@/nativeBridge/api/netease/release';
 import { createAndroidSourceManager } from './sourceManager';
 
 // Android installs only the reviewed web asset, never an Electron ZIP or an arbitrary user URL.
@@ -21,5 +21,5 @@ export const useAndroidSourceStore = createAndroidSourceManager({
         return response.arrayBuffer();
     },
     verify: verifyRelease,
-    activate: async code => (await import('./netease/activate')).activateRelease(code),
+    activate: async code => (await import('@/nativeBridge/api/netease/webSource')).activateRelease(code),
 });

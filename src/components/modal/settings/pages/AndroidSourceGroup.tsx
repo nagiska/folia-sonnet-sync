@@ -27,7 +27,7 @@ export const AndroidSourceGroup: React.FC = () => {
     const installable = status === 'absent' || status === 'broken';
     const actionLabel = removing ? t('mods.android.uninstall')
         : pending?.action === 'enable' ? t('mods.android.enable')
-            : pending?.file ? t('androidSources.installFile') : t('externalSources.installAction');
+            : pending?.action === 'install' && pending.file ? t('androidSources.installFile') : t('externalSources.installAction');
     return (
         <Group def={SOURCES}>
             <Row option={SOURCE_OPTION} tag={t('externalSources.thirdPartyTag')}

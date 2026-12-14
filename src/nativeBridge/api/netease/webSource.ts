@@ -1,6 +1,6 @@
-import { checkExternalWebSourceModule } from '../../externalWebSources';
-import { registerFoliumWebSource } from '../../foliumWebSource';
-import { WEB_SOURCES } from '../../index';
+import { checkExternalWebSourceModule } from '@/services/onlineMusic/web/externalWebSources';
+import { registerFoliumWebSource } from '@/services/onlineMusic/web/foliumWebSource';
+import { WEB_SOURCES } from '@/services/onlineMusic/web/index';
 import { ANDROID_SOURCE, verifyRelease } from './release';
 import { createSourceFetch, sourceApiBase } from './transport';
 
