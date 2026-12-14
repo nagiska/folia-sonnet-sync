@@ -28,9 +28,8 @@ export const fetchNeteaseResponse = async (
         connectTimeout: 15000,
         readTimeout: 30000,
     });
-    const body = typeof response.data === 'string'
-        ? response.data
-        : JSON.stringify(response.data) ?? '';
+    const data: unknown = response.data;
+    const body = typeof data === 'string' ? data : data === undefined ? '' : JSON.stringify(data);
     return {
         status: response.status,
         ok: response.status >= 200 && response.status < 300,

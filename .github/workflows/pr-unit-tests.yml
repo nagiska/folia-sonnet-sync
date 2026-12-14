@@ -20,6 +20,10 @@ on:
 permissions:
   contents: read
 
+# 比较整个同步分支与默认分支的共同祖先，覆盖连续推送，也检查基线增长和受保护的注释。
+env:
+  DEDICATUS_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || startsWith(github.ref, 'refs/heads/sync/android-v') && format('origin/{0}', github.event.repository.default_branch) || '' }}
+
 concurrency:
   group: pr-unit-tests-${{ github.event.pull_request.number || github.ref }}
   # main 上不抢占：那一跑是为了落缓存，被后一次推送掐掉就白跑了。
@@ -37,7 +41,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           # PR 上检出的是合并提交：多取一层，Dedicatus 才能拿第一个父提交（目标分支）比基线和 @note。
-          fetch-depth: 2
+          fetch-depth: ${{ startsWith(env.DEDICATUS_BASE, 'origin/') && '0' || '2' }}
 
       - name: Install Node.js
         uses: actions/setup-node@v6
@@ -48,7 +52,10 @@ jobs:
       # PR 上和目标分支比，只追究这次带来的问题；push 到 main 时不和任何分支比，漏进 main 的问题在这里报出来。
       # 问题只以注解和 job summary 出现，不发 PR 评论；模式（report / enforce）见 dev/dedicatus/codes.mjs。
       - name: Dedicatus graph checks
-        run: npm run dedicatus -- --github ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '--no-base' }}
+        run: |
+          args=(--no-base)
+          if [[ -n "$DEDICATUS_BASE" ]]; then args=(--base "$DEDICATUS_BASE"); fi
+          npm run dedicatus -- --github "${args[@]}"
 
       # 缓存 node_modules 本身而不是 ~/.npm：这棵树有 1.4GB（onnxruntime-node 的原生库 285MB、
       # electron 43 自带的 dist 313MB，两者都在 tarball 里，没有可跳过的 install script），
@@ -83,7 +90,7 @@ jobs:
       - name: Check out Git repository
         uses: actions/checkout@v6
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ startsWith(env.DEDICATUS_BASE, 'origin/') && '0' || '2' }}
 
       - name: Install Node.js
         uses: actions/setup-node@v6
@@ -119,7 +126,10 @@ jobs:
         run: npx vitest run -c vitest.config.ts test/unit/dedicatus/eslintRules.test.ts test/unit/dedicatus/projectRules.test.ts
 
       - name: Lint
-        run: npm run dedicatus -- --lint --github ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '--no-base' }}
+        run: |
+          args=(--no-base)
+          if [[ -n "$DEDICATUS_BASE" ]]; then args=(--base "$DEDICATUS_BASE"); fi
+          npm run dedicatus -- --lint --github "${args[@]}"
 
   typecheck-sync-server:
     name: Typecheck sync-server

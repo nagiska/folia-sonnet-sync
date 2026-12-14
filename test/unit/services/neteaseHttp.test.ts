@@ -77,6 +77,13 @@ describe('mobile web source transport', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
+    it('preserves an empty body from the native host', async () => {
+        const host = sourceApiBase('https://' + NATIVE_NETEASE_HOST);
+        const request = createSourceFetch(host, new AbortController().signal);
+        transport.nativeGet.mockResolvedValue({ status: 502 });
+        expect(await (await request(host + route)).text()).toBe('');
+    });
+
     it('uses browser fetch only for the selected alternative HTTPS API', async () => {
         const host = sourceApiBase('https://api.example.com/demo');
         const request = createSourceFetch(host, new AbortController().signal);

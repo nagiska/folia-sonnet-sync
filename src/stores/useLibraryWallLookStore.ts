@@ -28,13 +28,14 @@ import { normalizeLibraryWallSeamDirection, type LibraryWallSeamDirection } from
 // （libraryWallSeamClear / libraryWallSeamStyle / libraryWallBackdropLyrics / libraryWallBackdropBlur / libraryWallSeamDirection，
 // 短码 lwsc / lwss / lwbl / lwbb / lwsd），同样不进同步快照。
 // collectionTilt 按用户 2026-11-08 的决定不进外观配置导入导出：配置码也用于 web 版 OBS 链接，只加 OBS 页面看得到的，
-// OBS 页面没有资料库墙（src/services/settingsTransfer/settingDestinations.ts 记着原因）。
+// OBS 页面没有资料库墙（dev/dedicatus/appearanceDestinations.mjs 记着原因）。
 //
 // homeFinite 按 collectionTilt 那条同样的决定不进外观配置导入导出：它管的是首页墙怎么排，OBS 页面同样看不到这面墙。
 //
 // 存储读写都包 try/catch：存储不可用（隐私模式、配额满）时本次会话照常用内存里的值。
 // 读到非法档位回默认档，读到越界或非数字的窗数钳制 / 回默认（规则在 utils/libraryWallLook）。
 
+// 外观设置去向表的现行路径是 src/services/settingsTransfer/settingDestinations.ts。
 const LIBRARY_WALL_LOOK_KEY = 'library_wall_look';
 const LIBRARY_WALL_WINDOWS_PER_BLOCK_KEY = 'library_wall_windows_per_block';
 const LIBRARY_WALL_STACK_EDGES_KEY = 'library_wall_stack_edges';
