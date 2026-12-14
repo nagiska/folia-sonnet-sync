@@ -1,6 +1,6 @@
 import { hasOldPageKeys } from '@/mods/folium/registries/sourcePageStore';
 import { isCapacitorAndroid } from '@/platform/runtime';
-import { ANDROID_SOURCE, useAndroidSourceStore } from '@/services/onlineMusic/web/android/sourceStore';
+import { ANDROID_SOURCE, hasAndroidBridgeSession, useAndroidSourceStore } from '@/services/onlineMusic/web/android/sourceStore';
 import { create } from 'zustand';
 import i18n from '../../i18n/config';
 import { getSourceStates, listMods } from '../../mods/ipc';
@@ -131,7 +131,7 @@ export const loadExternalSourcesNotice = (): Promise<void> => {
             const { sourceId, awesome } = ANDROID_SOURCE;
             const { status, busy } = useAndroidSourceStore.getState();
             if (status === 'absent' && !busy && !Object.hasOwn(readAnswers(), sourceId)
-                && (hasOldPageKeys(sourceId) || hasUsedExternalSource(await readExternalSourceTraces(sourceId, null)))) {
+                && (hasAndroidBridgeSession() || hasOldPageKeys(sourceId) || hasUsedExternalSource(await readExternalSourceTraces(sourceId, null)))) {
                 enqueue({ sourceId, awesome, reason: 'used' });
             }
             if (useExternalSourcesNoticeStore.getState().items.length === 0) useExternalSourcesNoticeStore.setState({ status: 'none' });

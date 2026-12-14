@@ -4,6 +4,7 @@ import {
     type LyricSourceFallbackAccess,
     type LyricSourceFallbackPolicy,
 } from '../../utils/lyrics/lyricSources';
+import { canUseLyricFallbackRelay } from '../lyricProxy';
 import { getSourceState, isSourcesOnboardingOwed, subscribeSourceStates } from '../onlineMusic/sourceStates';
 import { isLyricFallbackSwitchOn, subscribeLyricFallbackSwitch } from './fallbackSwitch';
 import { createLyricFallbackGate, LyricFallbackGateError, type LyricFallbackGate } from './gate';
@@ -36,7 +37,7 @@ export interface LyricFallbackPolicyInputs {
 
 /** The platforms this build carries (dev/build/lyricFallbackPlatforms.mjs); none where the build did not say (tests). */
 export const lyricFallbackBuildPlatforms = (): readonly string[] => (
-    typeof __LYRIC_FALLBACK_PLATFORMS__ === 'undefined' ? [] : __LYRIC_FALLBACK_PLATFORMS__
+    typeof __LYRIC_FALLBACK_PLATFORMS__ === 'undefined' || !canUseLyricFallbackRelay() ? [] : __LYRIC_FALLBACK_PLATFORMS__
 );
 
 /**

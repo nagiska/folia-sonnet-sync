@@ -255,7 +255,7 @@ Android 工程位于仓库的 `android/`，使用 Capacitor 8 将 Web 产物封�
 - Android SDK Platform 36.1、Build Tools 36.x、Platform Tools。
 - Android 工程使用 Capacitor 8 模板、AGP 8.13.x 与 Gradle Wrapper 8.14.3。
 - 容器配置放在 `capacitor.config.json`。Capacitor 8 的 TypeScript 配置加载器依赖旧编译器接口，使用 JSON 可直接兼容项目的 TypeScript 7。系统栏边距和软键盘缩放由 `FoliaWindow` 接管，保留 `SystemBars.insetsHandling` 的 `disable` 设置。
-- Android 端若启用 AI 主题或歌词代理，`.env.local` 中的 `VITE_FOLIA_API_BASE` 必须是自行托管的 HTTPS 地址；密钥只放在服务端。
+- Android 端若启用 AI 主题或歌词代理，`.env.local` 中的 `VITE_FOLIA_API_BASE` 必须是自行托管的 HTTPS 地址；密钥只放在服务端。默认 APK 没有同源中转服务，只有配置了有效的 HTTPS 地址才注册匿名歌词保底并显示对应设置和命令。平台自身的歌词功能仍由音源提供。
 
 ### 构建命令
 

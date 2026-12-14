@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
+import { canUseLyricFallbackRelay } from '../../../../services/lyricProxy';
 import { useCrossSourceParticipants } from '../../../../hooks/useCrossSourceParticipants';
 import type { CrossSourceSkipReason } from '../../../../services/onlineMusic/crossSource';
 import { LocalFolderUnavailableError, resyncAllFolders } from '../../../../services/localMusicService';
@@ -33,7 +34,7 @@ const O = {
     matchPriority: option(SOURCE, 'lyricMatchPriority', 'settings.lyricMatchPriority'),
     keepProviderWordTiming: option(SOURCE, 'keepProviderWordTiming', 'options.keepProviderWordTiming'),
     // The fallback's master switch is in Settings → Sources on the desktop; the web has no such page, so it is here.
-    lyricFallback: option(SOURCE, 'lyricFallbackEnabledWeb', 'sourcesSettings.fallbackToggle', { available: () => !isDesktopApp() }),
+    lyricFallback: option(SOURCE, 'lyricFallbackEnabledWeb', 'sourcesSettings.fallbackToggle', { available: () => !isDesktopApp() && canUseLyricFallbackRelay() }),
     globalOffset: option(ADJUST, 'globalLyricTimelineOffset', 'options.globalLyricTimelineOffset'),
     filter: option(ADJUST, 'lyricFilterRegex', 'options.lyricFilterRegex'),
     autoAiSegmentation: option(WORDS, 'autoAiLyricSegmentation', 'options.autoAiLyricSegmentation'),
@@ -155,7 +156,7 @@ const LyricsPage: React.FC = () => {
                 <Row option={O.keepProviderWordTiming} note={t('options.keepProviderWordTimingDesc')}>
                     <Toggle checked={lyric.keepProviderWordTiming} onChange={lyric.setKeepProviderWordTiming} />
                 </Row>
-                {!isDesktopApp() && <LyricFallbackToggleRow option={O.lyricFallback} />}
+                {!isDesktopApp() && canUseLyricFallbackRelay() && <LyricFallbackToggleRow option={O.lyricFallback} />}
             </Group>
 
             <Group def={ADJUST}>

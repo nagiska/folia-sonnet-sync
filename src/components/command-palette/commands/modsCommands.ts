@@ -1,4 +1,9 @@
-import { Boxes, RefreshCw, Store } from 'lucide-react';
+import { Boxes, Power, RefreshCw, Store } from 'lucide-react';
+import i18n from '../../../i18n/config';
+import { isAndroidModEnabled, useAndroidModsStore, type InstalledAndroidMod } from '../../../mods/android/modStore';
+import { ANDROID_SOURCE, useAndroidSourceStore } from '../../../services/onlineMusic/web/android/sourceStore';
+import { setStatusMessage } from '../../../stores/useStatusMessageStore';
+import { sourceSwitchCommandId } from './sourceSwitchCommands';
 import type { CommandPaletteCommand } from '../types';
 import { defineCommand } from '../commandFactories';
 
@@ -63,4 +68,50 @@ export const modsCommands: CommandPaletteCommand[] = [
             return true;
         },
     }),
+];
+
+// Enable, update and uninstall need consent in Settings. Only disabling an active package runs here.
+export const androidModDisableCommands = (installed: readonly InstalledAndroidMod[]): CommandPaletteCommand[] => [
+    defineCommand({
+        id: sourceSwitchCommandId(ANDROID_SOURCE.sourceId, 'disabled'),
+        group: 'settings',
+        platform: ['android'],
+        textSource: 'runtime',
+        get title() { return i18n.t('commandPalette.sourceDisableTitle', { source: i18n.t('androidSources.name') }); },
+        get description() { return i18n.t('commandPalette.sourceDisableDescription', { source: i18n.t('androidSources.name') }); },
+        keywords: ['disable source', '停用音源', '禁用音源', ANDROID_SOURCE.awesome],
+        icon: Power,
+        isAvailable: () => {
+            const source = useAndroidSourceStore.getState();
+            return source.status === 'enabled' && !source.busy;
+        },
+        execute: async () => {
+            const source = useAndroidSourceStore.getState();
+            if (source.status !== 'enabled' || source.busy) return false;
+            const ok = await source.disable();
+            const error = useAndroidSourceStore.getState().error;
+            setStatusMessage({
+                type: ok ? 'success' : 'error',
+                text: ok ? i18n.t('mods.android.result.disabled') : i18n.t(`androidSources.error.${error ?? 'storage'}`),
+            });
+            return ok;
+        },
+    }),
+    ...installed.filter(isAndroidModEnabled).map(entry => defineCommand({
+        id: 'android-lyric-disable-' + entry.mod.id,
+        group: 'settings',
+        platform: ['android'],
+        textSource: 'runtime',
+        get title() { return i18n.t('commandPalette.sourceDisableTitle', { source: entry.mod.name }); },
+        get description() { return i18n.t('mods.android.title') + ' · ' + entry.mod.id; },
+        keywords: ['disable lyric mod', '停用歌词动画', '禁用模组', entry.mod.name, entry.mod.id],
+        icon: Power,
+        isAvailable: () => useAndroidModsStore.getState().installed.includes(entry),
+        execute: () => {
+            const change = useAndroidModsStore.getState().setEnabled(entry, false);
+            const ok = change === 'disabled';
+            setStatusMessage({ type: ok ? 'success' : 'error', text: i18n.t(`mods.android.result.${change}`) });
+            return ok;
+        },
+    })),
 ];

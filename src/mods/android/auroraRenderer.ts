@@ -29,7 +29,7 @@ export const mountAndroidAurora = (
 
     const showLine = (next: number) => {
         index = next;
-        const line = ctx.lines[next];
+        const line = next < 0 ? undefined : ctx.lines.at(next);
         glyphs = [];
         text.replaceChildren();
         if (!line) return;

@@ -1,4 +1,5 @@
 import { ALL_COMMAND_PALETTE_COMMANDS } from './commands';
+import { localLibraryCommands } from './commands/localLibraryCommands';
 import { matchesCommandPlatform, matchesCommandScope } from './availability';
 import { assertExecuteShortcutsArePrefixFree } from './executeShortcuts';
 import { getQueueSongMatches, getQueueSongMatchesFromEvaluation } from './queueSongMatches';
@@ -20,8 +21,7 @@ const LOCAL_MUSIC_COMMAND_IDS = new Set([
     'search-local',
     'settings-local-lyrics-priority',
     'settings-local-lyric-format-order',
-    'settings-local-library-watch',
-    'local-library-auto-scan-toggle',
+    ...localLibraryCommands.map(command => command.id),
 ]);
 
 // The slices installed into the list at run time, each replaced whole by its setter.

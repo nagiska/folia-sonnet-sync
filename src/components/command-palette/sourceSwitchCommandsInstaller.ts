@@ -1,5 +1,8 @@
 import i18n from '../../i18n/config';
 import { providerDisplayName } from '../../i18n/providerName';
+import { isCapacitorAndroid } from '../../platform/runtime';
+import { useAndroidModsStore } from '../../mods/android/modStore';
+import { androidModDisableCommands } from './commands/modsCommands';
 import { getSourceStates, subscribeSourceStates } from '../../mods/ipc';
 import { switchSourceState } from '../../mods/runtime/sourceSwitches';
 import type { ModSourceState, ModSourceStateRow } from '../../mods/types';
@@ -102,6 +105,13 @@ const applySources = (next: readonly ModSourceStateRow[]) => {
 export const installSourceSwitchCommands = (): void => {
     if (installed) return;
     installed = true;
+    if (isCapacitorAndroid()) {
+        // This host has no desktop source-state IPC. Its animation list changes on each successful install or switch.
+        const sync = () => setSourceSwitchCommands(androidModDisableCommands(useAndroidModsStore.getState().installed));
+        sync();
+        useAndroidModsStore.subscribe(sync);
+        return;
+    }
     void getSourceStates().then(answer => applySources(answer.sources));
     subscribeSourceStates(payload => applySources(Array.isArray(payload.sources) ? payload.sources : []));
     // Names and the order follow the registry; what may be used only for matching follows the declarations; the

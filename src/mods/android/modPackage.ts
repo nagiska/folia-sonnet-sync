@@ -102,7 +102,8 @@ export const parseAndroidLyricModZip = (bytes: Uint8Array): AndroidLyricMod => {
         });
         // The first pass does not inflate anything; the directory is untrusted until all entries have passed.
         if (sizes.size !== 2) throw new AndroidModImportError('incompatible');
-        const { 'mod.json': metadata, 'animation.json': data } = unzipSync(bytes);
+        const files: Partial<Record<string, Uint8Array>> = unzipSync(bytes);
+        const { 'mod.json': metadata, 'animation.json': data } = files;
         if (!metadata || !data || metadata.byteLength !== sizes.get('mod.json')
             || data.byteLength !== sizes.get('animation.json')) throw new AndroidModImportError('invalidZip');
         const manifest = decodeManifest(parseJson(metadata));

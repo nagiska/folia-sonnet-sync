@@ -43,7 +43,7 @@ interface SectionSpec {
     labelKey: string;
     /** Sections that only exist on the desktop build. */
     electronOnly?: boolean;
-    /** This category also has a separate implementation in the Android wrapper. */
+    /** An explicit override for a category the Android wrapper adds or cannot offer. */
     availableOnAndroid?: boolean;
 }
 
@@ -70,7 +70,7 @@ export const SETTINGS_NAV_GROUP_SPECS: GroupSpec[] = [
         sections: [
             { id: 'playback', icon: PlayCircle, labelKey: 'options.settingsPagePlayback' },
             { id: 'lyrics', icon: TextAlignStart, labelKey: 'options.settingsPageLyrics' },
-            { id: 'localLibrary', icon: FolderOpen, labelKey: 'options.settingsPageLocalLibrary' },
+            { id: 'localLibrary', icon: FolderOpen, labelKey: 'options.settingsPageLocalLibrary', availableOnAndroid: false },
             // Folium 2.0 (plan §5.3): every online source's state. The states live in the desktop main process.
             { id: 'sources', icon: Cable, labelKey: 'options.settingsPageSources', electronOnly: true },
         ],
@@ -108,7 +108,9 @@ export interface SettingsRuntimeAvailability {
 }
 
 export const isSettingsSectionAvailable = (section: SectionSpec, options: SettingsRuntimeAvailability): boolean => (
-    !section.electronOnly || options.isElectron || (section.availableOnAndroid === true && options.isAndroid === true)
+    options.isAndroid && section.availableOnAndroid !== undefined
+        ? section.availableOnAndroid
+        : !section.electronOnly || options.isElectron
 );
 
 /** Resolves translated nav items, dropping sections the runtime cannot use (and groups left empty). */

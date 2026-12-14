@@ -1,3 +1,4 @@
+import { isCapacitorAndroid } from '../platform/runtime';
 import { resolveFoliaApiUrl } from './webApi';
 
 // src/services/lyricProxy.ts
@@ -21,6 +22,19 @@ import { resolveFoliaApiUrl } from './webApi';
  */
 
 type LyricProxyBridge = NonNullable<Window['electron']>['fetchLyricProxy'];
+
+/** Android has no same-origin server. Its signed-in bridge cannot act as an anonymous relay. */
+export const canUseLyricFallbackRelay = (): boolean => {
+    if (!isCapacitorAndroid()) return true;
+    const base: unknown = import.meta.env.VITE_FOLIA_API_BASE;
+    if (typeof base !== 'string' || !base.trim()) return false;
+    try {
+        const url = new URL(base.trim());
+        return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash;
+    } catch {
+        return false;
+    }
+};
 
 /** The relay's address on the web for one target URL. */
 export const lyricProxyWebUrl = (targetUrl: string): string => (

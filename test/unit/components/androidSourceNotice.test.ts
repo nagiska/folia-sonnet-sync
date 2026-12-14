@@ -65,6 +65,15 @@ describe('Android external source notice', () => {
         expect(localStorage.getItem('online_provider:netease:cookie')).toBeNull();
     });
 
+    it('offers migration when a previous QR sign-in reached only the native bridge', async () => {
+        localStorage.setItem('foliaBridgeNeteaseCookie', JSON.stringify('MUSIC_U=sample'));
+        const notice = await start();
+        expect(notice.useExternalSourcesNoticeStore.getState().status).toBe('owed');
+        expect(localStorage.getItem('online_provider:netease:cookie')).toBeNull();
+        notice.closeExternalSourcesPrompt();
+        expect(localStorage.getItem('foliaBridgeNeteaseCookie')).toBe(JSON.stringify('MUSIC_U=sample'));
+    });
+
     it('respects a disabled package', async () => {
         localStorage.setItem('active_online_provider_id', 'netease');
         const { useAndroidSourceStore } = await import('@/services/onlineMusic/web/android/sourceStore');
