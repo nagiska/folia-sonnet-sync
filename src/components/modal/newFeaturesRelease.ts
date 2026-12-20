@@ -18,8 +18,8 @@ type NewFeaturesRelease = {
 
 // Defines the current release's cards; their localized text lives under i18nKey in every locale.
 export const NEW_FEATURES_RELEASE: NewFeaturesRelease = {
-    i18nKey: 'releaseNotes.v0_8_3',
-    majorUpdate: { codename: 'Fresco' },
+    i18nKey: 'releaseNotes.v0_8_4',
+    majorUpdate: { codename: 'Fresco', servicePack: 1 },
     features: [
         { id: 'communitySources', icon: Puzzle },
         { id: 'lyricFallback', icon: LifeBuoy },
@@ -29,3 +29,17 @@ export const NEW_FEATURES_RELEASE: NewFeaturesRelease = {
         { id: 'moreDetails', icon: Sparkles },
     ],
 };
+
+// Android has its own source installer and cannot run the desktop mod market or local library.
+const ANDROID_RELEASE: NewFeaturesRelease = {
+    i18nKey: 'releaseNotes.v0_8_4.android',
+    majorUpdate: NEW_FEATURES_RELEASE.majorUpdate,
+    features: [
+        { id: 'communitySources', icon: Puzzle },
+        { id: 'lyricMods', icon: Sparkles },
+    ],
+};
+
+export const newFeaturesForPlatform = (isAndroid: boolean): NewFeaturesRelease => (
+    isAndroid ? ANDROID_RELEASE : NEW_FEATURES_RELEASE
+);

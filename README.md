@@ -152,6 +152,8 @@ Vercel 与 Cloudflare 上的 QQ 音乐不再需要额外部署一个常驻 API �
 
 自托管用户可以使用 [Docker Compose 全栈部署](deploy/docker/README.md)。本地音乐目录访问依赖可信 HTTPS 安全上下文，部署文档包含 NAS 反向代理和证书要求。
 
+Web 版和 Docker 堆栈自带的在线音源是酷狗和 QQ 音乐，网易云不再随 Folia 发布。要在自己部署的网页版里用网易云，推荐社区模组 [folium-netease](https://github.com/irtrdr/folium-netease)（第三方维护）：Docker 用它的镜像和 compose 覆盖文件，见 [Docker 部署文档的「网易云」](deploy/docker/README.md#网易云)；Vercel、Cloudflare 等静态部署用 `VITE_FOLIA_WEB_SOURCES` 接它的网页模块，见 [外部网页音源模块](docs/folium/web-sources.md)。没接网易云时，歌词仍可经匿名歌词保底从各平台网页接口取到。
+
 关于移动端：
 
 目前推荐移动端用户部署 Web 版本/自托管版本之后，通过chrome for android / iOS Safari 创建 PWA应用（也就是将网页应用添加到桌面，Folia web版本支持安装为PWA应用）来使用。
@@ -160,14 +162,14 @@ Vercel 与 Cloudflare 上的 QQ 音乐不再需要额外部署一个常驻 API �
 
 ## Android（Capacitor）
 
-本仓库是 Folia-major 的 Android 打包分支，当前代码已同步上游 **v0.8.3**，在保留 Capacitor 工程的前提下做了 Android 专用适配：
+本仓库是 Folia-major 的 Android 打包分支，此分支已同步上游 **v0.8.4**，保留了 Capacitor 工程和 Android 专用适配。
 
-- **APK 下载**：到本仓库 [Releases](https://github.com/nagiska/folia-sonnet-sync/releases/latest) 取最新调试包；每次默认分支构建也会在 `Android Build` 工作流里留一份产物。
+- 在 [Android Build](https://github.com/nagiska/folia-sonnet-sync/actions/workflows/android-build.yml) 中选择对应分支，下载该次构建的调试 APK。已发布的版本见 [Releases](https://github.com/nagiska/folia-sonnet-sync/releases/latest)。
 - **全面屏**：安全区由原生 `FoliaWindow` / `FoliaWindowInsets` 统一注入 `--folia-safe-area-*`，播放页隐藏系统栏、边缘滑动唤出。
 - **横屏界面缩放**：手机横屏自动进紧凑档——rem 基准整体缩小、面板顶边距与安全区收回，播放面板和弹出的选择器在矮屏上放得下；竖屏与平板不受影响。
 - **系统媒体通知**：显示当前封面与可拖动的播放进度，支持暂停/继续、上一首/下一首、进度定位，以及当前歌曲可用时的收藏。它不是 Android 前台媒体服务，WebView 被系统回收或设备厂商限制后台时不保证锁屏后持续播放。
 - **本地登录**：QQ 音乐与酷狗使用内置 Android 桥。网易云改为用户选择安装的第三方音源，默认通过同一座本机桥请求，继续使用原有的登录会话键。
-- **升级到 0.8.3**：用过网易云的用户可在启动提示中选择「下载并启用」。也可到「设置 → 模组」安装、禁用或卸载。GitHub 下载不通时，可从 [folium-netease v1.0.0](https://github.com/irtrdr/folium-netease/releases/tag/v1.0.0) 取得原始 `web.mjs`，用「选择 web.mjs」导入。禁用或卸载保留账号数据和歌单。只在信任作者时启用，详见[音源说明](docs/technical.md#androidcapacitor-8)。
+- 从 0.8.3 之前的版本升级时，用过网易云的用户可在启动提示中选择「下载并启用」。也可到「设置 → 模组」安装、禁用或卸载。GitHub 下载不通时，可从 [folium-netease v1.0.0](https://github.com/irtrdr/folium-netease/releases/tag/v1.0.0) 取得原始 `web.mjs`，用「选择 web.mjs」导入。禁用或卸载保留账号数据和歌单。只在信任作者时启用，详见[音源说明](docs/technical.md#androidcapacitor-8)。
 - **Apple Music**：`FoliaAppleMusic` 插件在 App 内开一个隐藏 WebView 跑 `music.apple.com`，登录、搜索、歌单与播放都在里面，接口形状与桌面版 companion 一致。
 - **登录支持**：网易云（需单独安装）、QQ 音乐、酷狗、Apple Music。波点音乐暂缺（需要原生回环转发音频）；YouTube Music、Spotify、汽水音乐走桌面主进程，Android 上不列出。
 - **不支持**：本地音乐扫描，以及桌面端专属能力（HiFi / mpv 播放引擎、遥控窗口、壁纸模式等）。

@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import en from '../../src/i18n/locales/en';
 import inLocale from '../../src/i18n/locales/in';
 import zhCN from '../../src/i18n/locales/zh-CN';
-import { NEW_FEATURES_RELEASE } from '../../src/components/modal/newFeaturesRelease';
+import viLocale from '../../src/i18n/locales/vi';
+import { NEW_FEATURES_RELEASE, newFeaturesForPlatform } from '../../src/components/modal/newFeaturesRelease';
 import { USER_GUIDE_AUTO_OPEN_VERSION } from '../../src/components/modal/userGuideContent';
 
 // test/unit/newFeaturesRelease.test.ts
 // The release intro reads every card's text by key at render time; a key missing in one locale shows the raw key there.
 
-const LOCALES = { en, in: inLocale, 'zh-CN': zhCN } as Record<string, unknown>;
+const LOCALES = { en, in: inLocale, vi: viLocale, 'zh-CN': zhCN } as Record<string, unknown>;
 
 const lookup = (tree: unknown, path: string): unknown => path.split('.').reduce<unknown>(
     (node, segment) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[segment] : undefined),
@@ -18,13 +19,13 @@ const lookup = (tree: unknown, path: string): unknown => path.split('.').reduce<
 describe('new features release', () => {
     it.each(Object.keys(LOCALES))('has the intro and every card title / description in %s', (locale) => {
         const tree = LOCALES[locale];
-        const texts = [
-            `${NEW_FEATURES_RELEASE.i18nKey}.intro`,
-            ...NEW_FEATURES_RELEASE.features.flatMap(feature => [
-                `${NEW_FEATURES_RELEASE.i18nKey}.${feature.id}.title`,
-                `${NEW_FEATURES_RELEASE.i18nKey}.${feature.id}.description`,
+        const texts = [newFeaturesForPlatform(false), newFeaturesForPlatform(true)].flatMap(release => [
+            `${release.i18nKey}.intro`,
+            ...release.features.flatMap(feature => [
+                `${release.i18nKey}.${feature.id}.title`,
+                `${release.i18nKey}.${feature.id}.description`,
             ]),
-        ];
+        ]);
         for (const key of texts) {
             expect(lookup(tree, key), key).toEqual(expect.any(String));
         }
@@ -38,6 +39,13 @@ describe('new features release', () => {
         const servicePackLabel = lookup(LOCALES[locale], 'help.servicePackLabel');
         expect(servicePackLabel).toEqual(expect.stringContaining('{{codename}}'));
         expect(servicePackLabel).toEqual(expect.stringContaining('{{servicePack}}'));
+    });
+
+    it('shows mobile mod instructions on Android and preserves the desktop release elsewhere', () => {
+        expect(newFeaturesForPlatform(false)).toBe(NEW_FEATURES_RELEASE);
+        const mobile = newFeaturesForPlatform(true);
+        expect(mobile.i18nKey).toBe(NEW_FEATURES_RELEASE.i18nKey + '.android');
+        expect(mobile.features.map(feature => feature.id)).toEqual(['communitySources', 'lyricMods']);
     });
 
     it('uses card ids once each and the release key that matches the auto-open version', () => {

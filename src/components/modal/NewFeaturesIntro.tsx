@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sparkles } from 'lucide-react';
-import { NEW_FEATURES_RELEASE } from './newFeaturesRelease';
+import { isCapacitorAndroid } from '@/platform/runtime';
+import { newFeaturesForPlatform } from './newFeaturesRelease';
 
 // 在这里编辑当前版本的新功能介绍
 // 修改这里的介绍的同时，需要修改 src\components\modal\userGuideContent.ts 中的 USER_GUIDE_AUTO_OPEN_VERSION 到下一个发布版本号
@@ -10,7 +11,7 @@ import { NEW_FEATURES_RELEASE } from './newFeaturesRelease';
 // sheet (ReleaseNotesDialog) or the settings window.
 export const NewFeaturesIntro: React.FC = () => {
     const { t } = useTranslation();
-    const { i18nKey, features, majorUpdate } = NEW_FEATURES_RELEASE;
+    const { i18nKey, features, majorUpdate } = newFeaturesForPlatform(isCapacitorAndroid());
 
     return (
         <>
