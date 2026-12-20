@@ -769,24 +769,31 @@ export const createProviderAccountController = (deps: LibraryAccountControllerDe
 
     // ─── 表单式登录 ────────────────────────────────────────────────────
 
+    // 方式自带的表单允许中途改选。旧请求只答复原来的调用方，不能向当前窗口发出登录完成的通知。
+    const formSuperseded = (attempt?: number): boolean => disposed || (attempt !== undefined && attempt !== loginSeq);
+    const ignoredFormLogin = (providerId: OnlineProviderId): LibraryLoginCompletion => ({
+        sessionId: 0, providerId, outcome: 'activation-declined',
+    });
+
     /**
      * 表单式登录完成（FormLogin 提交成功后由登录窗口调用）：读账号，走和扫码确认一样的收尾链路——
      * 读到了收起登录，不是当前平台时先问（activate-after-login），再报完成（登录窗口据它放动画/关窗）。
      * 表单登录没有会话，sessionId 用 0。
      */
-    const completeFormLogin = async (providerId: OnlineProviderId): Promise<LibraryLoginCompletion> => {
+    const completeFormLogin = async (providerId: OnlineProviderId, attempt?: number): Promise<LibraryLoginCompletion> => {
         const complete = (outcome: LibraryLoginOutcome): LibraryLoginCompletion => {
             const completion = { sessionId: 0, providerId, outcome };
             batch(() => { lastLoginCompletion = completion; });
             return completion;
         };
-        if (disposed) return complete('activation-declined');
+        if (formSuperseded(attempt)) return ignoredFormLogin(providerId);
         let refreshed = false;
         try {
             refreshed = await providerAccounts.refresh(providerId, 'sign-in');
         } catch (error) {
             log('warn', 'login:refresh-error', { providerId, ...describeLoginError(error) });
         }
+        if (formSuperseded(attempt)) return ignoredFormLogin(providerId);
         if (!refreshed) return complete('refresh-failed');
         const needsActivation = providerId !== activeProviderId();
         batch(() => {
@@ -795,7 +802,7 @@ export const createProviderAccountController = (deps: LibraryAccountControllerDe
         });
         if (!needsActivation) return complete('completed');
         const result = await openSwitchRequest(providerId, 'activate-after-login');
-        if (disposed) return complete('activation-declined');
+        if (formSuperseded(attempt)) return ignoredFormLogin(providerId);
         return complete(result.status === 'switched' ? 'completed' : 'activation-declined');
     };
 
@@ -810,10 +817,19 @@ export const createProviderAccountController = (deps: LibraryAccountControllerDe
         values: Record<string, string>,
         methodId?: string,
     ): Promise<LibraryLoginCompletion> => {
-        if (disposed) return { sessionId: 0, providerId, outcome: 'activation-declined' };
-        if (methodId === undefined) await providerAccounts.submitLoginForm(providerId, values);
-        else await providerAccounts.submitLoginForm(providerId, values, methodId);
-        return completeFormLogin(providerId);
+        if (disposed) return ignoredFormLogin(providerId);
+        if (methodId === undefined) {
+            await providerAccounts.submitLoginForm(providerId, values);
+            return completeFormLogin(providerId);
+        }
+        const attempt = loginSeq;
+        try {
+            await providerAccounts.submitLoginForm(providerId, values, methodId);
+        } catch (error) {
+            if (formSuperseded(attempt)) return ignoredFormLogin(providerId);
+            throw error;
+        }
+        return completeFormLogin(providerId, attempt);
     };
 
     // ─── 选平台与登出 ───────────────────────────────────────────────────

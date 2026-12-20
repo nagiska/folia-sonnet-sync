@@ -462,6 +462,65 @@ describe('providerAccountController · the sign-in', () => {
         expect(auth.startLogin).not.toHaveBeenCalled();
     });
 
+    it('keeps the new code sign-in when the previous form finishes submitting', async () => {
+        auth.resolveLoginMethods.mockResolvedValueOnce([QUILL_METHODS[0], PASTE_METHOD]);
+        const submitting = deferred<void>();
+        submitLoginForm.mockReturnValueOnce(submitting.promise);
+        const controller = createController();
+        await controller.startLogin('quill');
+        await controller.selectLoginMethod('paste');
+        const previous = controller.submitFormLogin('quill', { token: 'secret' }, 'paste');
+
+        await controller.selectLoginMethod('qq');
+        await manual.flush();
+        submitting.resolve();
+        await expect(previous).resolves.toMatchObject({ outcome: 'activation-declined' });
+        expect(refresh).not.toHaveBeenCalled();
+        expect(controller.getSnapshot()).toMatchObject({
+            login: { phase: 'waiting', selectedMethodId: 'qq' }, activeProviderId: 'alpha', lastLoginCompletion: null,
+        });
+    });
+
+    it.each([true, false])('ignores a form account read after changing methods (read: %s)', async read => {
+        auth.resolveLoginMethods.mockResolvedValueOnce([QUILL_METHODS[0], PASTE_METHOD]);
+        const reading = deferred<boolean>();
+        refresh.mockReturnValueOnce(reading.promise);
+        const controller = createController();
+        await controller.startLogin('quill');
+        await controller.selectLoginMethod('paste');
+        const previous = controller.submitFormLogin('quill', { token: 'secret' }, 'paste');
+        await manual.flush();
+        expect(refresh).toHaveBeenCalledWith('quill', 'sign-in');
+
+        await controller.selectLoginMethod('qq');
+        await manual.flush();
+        reading.resolve(read);
+        await expect(previous).resolves.toMatchObject({ outcome: 'activation-declined' });
+        expect(opsOf('cleanup', 'set-active')).toEqual([]);
+        expect(controller.getSnapshot()).toMatchObject({
+            login: { phase: 'waiting', selectedMethodId: 'qq' }, activeProviderId: 'alpha', lastLoginCompletion: null,
+        });
+    });
+
+    it('ignores a late form error after returning to the same method, but reports the current error', async () => {
+        auth.resolveLoginMethods.mockResolvedValueOnce([QUILL_METHODS[0], PASTE_METHOD]);
+        const submitting = deferred<void>();
+        submitLoginForm.mockReturnValueOnce(submitting.promise).mockRejectedValueOnce(new Error('current'));
+        const controller = createController();
+        await controller.startLogin('quill');
+        await controller.selectLoginMethod('paste');
+        const previous = controller.submitFormLogin('quill', { token: 'old' }, 'paste');
+        await controller.selectLoginMethod('qq');
+        await controller.selectLoginMethod('paste');
+        submitting.reject(new Error('previous'));
+        await expect(previous).resolves.toMatchObject({ outcome: 'activation-declined' });
+        await expect(controller.submitFormLogin('quill', { token: 'new' }, 'paste')).rejects.toThrow('current');
+        expect(refresh).not.toHaveBeenCalled();
+        expect(controller.getSnapshot()).toMatchObject({
+            login: { phase: 'form', selectedMethodId: 'paste' }, lastLoginCompletion: null,
+        });
+    });
+
     it('starts a code sign-in at once with the way the platform prefers, and keeps the others to choose from', async () => {
         auth.resolveLoginMethods.mockResolvedValueOnce([PASTE_METHOD, { ...QUILL_METHODS[0], preferred: true }]);
         const controller = createController();
