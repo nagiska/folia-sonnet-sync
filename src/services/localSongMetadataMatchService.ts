@@ -159,7 +159,7 @@ const applyTakenCandidate = async (
         toAutoMatchedOnlineMetadata(candidate),
         getLocalSongAutoMatchSettings(),
         now(),
-        { signal },
+        { signal, expectedFileSignature: song.fileSignature },
     );
     if (signal?.aborted) throw abortError();
     if (applied.status === 'skipped') return { songId: song.id, status: 'skipped', candidate };

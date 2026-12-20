@@ -167,6 +167,16 @@ describe('local song field plan writes', () => {
         });
     });
 
+    it('skips a confirmed candidate if the file was replaced before the write', async () => {
+        const original = tagged('replaced');
+        await assignImportedSongs([original]);
+        await appDatabase.local_music.update(original.id, { fileSignature: 'new-file' });
+        const before = await appDatabase.local_music.get(original.id);
+        await expect(applyConfirmedLocalSongMetadataCandidate(original, candidate())).resolves.toMatchObject({ status: 'skipped' });
+        expect(await appDatabase.local_music.get(original.id)).toEqual(before);
+        expect(removeCachedCover).not.toHaveBeenCalled();
+    });
+
     // #1505：用户在文件夹批量里确认的近似候选（只差歌手）和严格采纳的一样只补缺：标签里的歌手不换，文件名读出的歌手照字段规划补上。
     it('fills only the gaps from a near candidate the user confirmed', async () => {
         const near = candidate({ artists: [{ name: 'Composer' }], artistMatched: false, score: 72 });

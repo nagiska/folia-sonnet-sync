@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { folderAutoMatchOutcome, partitionFolderAutoMatchSongs } from '../../../src/components/local-library-entity/folderAutoMatchStatus';
+import { currentFolderMatchReports, folderAutoMatchOutcome, partitionFolderAutoMatchSongs } from '../../../src/components/local-library-entity/folderAutoMatchStatus';
 import { EMBEDDED_METADATA_VERSION } from '../../../src/utils/localSongMetadata';
 import type { LocalSong } from '../../../src/types';
 import type { OnlineMetadataCandidate } from '../../../src/services/onlineMetadataSearchService';
@@ -35,6 +35,17 @@ const tagged = (id: string, patch: Partial<LocalSong> = {}) => song(id, {
 });
 
 describe('folder auto match status', () => {
+    it('only offers a near candidate for the file that was searched, even when a rescan keeps its id', () => {
+        const original = song('same');
+        const nearCandidate = {} as OnlineMetadataCandidate;
+        const reports = new Map([[original.id, { text: 'near', fileSignature: original.fileSignature, nearCandidate }]]);
+        const selected = new Set([original.id]);
+        expect(currentFolderMatchReports([original], selected, reports).nearSongs).toEqual([{ song: original, candidate: nearCandidate }]);
+        expect(currentFolderMatchReports([original], new Set(), reports).nearSongs).toEqual([]);
+        const replacement = song('same', { fileSignature: 'new' });
+        expect(currentFolderMatchReports([replacement], selected, reports)).toEqual({ nearSongs: [], statusBySongId: new Map() });
+    });
+
     it('tells a filled gap from a match that had nothing to add', () => {
         expect(folderAutoMatchOutcome({ songId: 'a', status: 'matched', changed: true })).toBe('filled');
         expect(folderAutoMatchOutcome({ songId: 'a', status: 'matched-cover-failed', changed: true })).toBe('filled');

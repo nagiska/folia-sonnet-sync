@@ -117,7 +117,7 @@ describe('localSongMetadataMatchService', () => {
             songId: 'qq-mid',
             title: 'Song',
             album: { id: 'album-id', name: 'Album' },
-        }), expect.any(Object), expect.any(Number), { signal: undefined });
+        }), expect.any(Object), expect.any(Number), { signal: undefined, expectedFileSignature: undefined });
     });
 
     it('caches the online cover only when the fill switched the song to it', async () => {
@@ -262,12 +262,12 @@ describe('localSongMetadataMatchService', () => {
         });
 
         it('stores a confirmed one through the field plan, without searching', async () => {
-            const result = await batchApplyConfirmedLocalSongMetadata([{ song: song('ost'), candidate: near }]);
+            const result = await batchApplyConfirmedLocalSongMetadata([{ song: song('ost', { fileSignature: 'old' }), candidate: near }]);
             expect(findAutomaticOnlineMetadataCandidate).not.toHaveBeenCalled();
             expect(applyLocalSongMatchSelection).not.toHaveBeenCalled();
             expect(applyAutoMatchedOnlineMetadata).toHaveBeenCalledWith('ost', expect.objectContaining({
                 source: 'qq', songId: 'near-mid', artists: [{ name: 'Composer' }],
-            }), expect.any(Object), expect.any(Number), { signal: undefined });
+            }), expect.any(Object), expect.any(Number), { signal: undefined, expectedFileSignature: 'old' });
             expect(result.updates).toEqual([expect.objectContaining({ songId: 'ost', status: 'matched', changed: true, candidate: near })]);
         });
 

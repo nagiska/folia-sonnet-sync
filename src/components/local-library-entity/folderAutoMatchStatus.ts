@@ -1,5 +1,6 @@
 import type { LocalSong } from '../../types';
 import type { LocalLibraryAssignment } from '../../types/localLibrary';
+import type { OnlineMetadataCandidate } from '../../services/onlineMetadataSearchService';
 import type { LocalSongMetadataMatchUpdate } from '../../services/localSongMetadataMatchService';
 import {
     getLocalSongFieldsToFill,
@@ -21,6 +22,31 @@ export type FolderAutoMatchOutcome =
     | 'nothing-to-fill' | 'passed-over' | 'not-ready';
 
 export type SettledFolderAutoMatchOutcome = Extract<FolderAutoMatchOutcome, 'nothing-to-fill' | 'passed-over' | 'not-ready'>;
+
+export type FolderMatchReport = {
+    fileSignature?: string;
+    text: string;
+    nearCandidate?: OnlineMetadataCandidate;
+};
+
+/** A rescan can reuse the song id for another file at the same path. Only show and offer results for the file searched. */
+export const currentFolderMatchReports = (
+    songs: readonly LocalSong[],
+    selected: ReadonlySet<string>,
+    reports: ReadonlyMap<string, FolderMatchReport>,
+) => {
+    const statusBySongId = new Map<string, string>();
+    const nearSongs: Array<{ song: LocalSong; candidate: OnlineMetadataCandidate }> = [];
+    for (const song of songs) {
+        const report = reports.get(song.id);
+        if (!report || report.fileSignature !== song.fileSignature) continue;
+        statusBySongId.set(song.id, report.text);
+        if (report.nearCandidate && !song.noAutoMatch && selected.has(song.id)) {
+            nearSongs.push({ song, candidate: report.nearCandidate });
+        }
+    }
+    return { statusBySongId, nearSongs };
+};
 
 /** The outcome of one finished search. */
 export const folderAutoMatchOutcome = (update: LocalSongMetadataMatchUpdate): FolderAutoMatchOutcome => {

@@ -15,7 +15,7 @@ import type { OnlineMetadataCandidate } from '../../services/onlineMetadataSearc
 import { getLocalSongAutoMatchSettings, useLocalLibrarySettingsStore } from '../../stores/useLocalLibrarySettingsStore';
 import { getLocalSongFieldsToFill, isAnyLocalSongFieldSwitchOn } from '../../utils/localSongFieldPlan';
 import { FolderSongPicker } from './FolderSongPicker';
-import { folderAutoMatchOutcome, partitionFolderAutoMatchSongs, type FolderAutoMatchOutcome } from './folderAutoMatchStatus';
+import { currentFolderMatchReports, folderAutoMatchOutcome, partitionFolderAutoMatchSongs, type FolderAutoMatchOutcome, type FolderMatchReport } from './folderAutoMatchStatus';
 
 // src/components/local-library-entity/FolderAutoMatchEditor.tsx
 // Runs and reports the metadata-and-cover folder batch while keeping manual song matching available. Each song says
@@ -68,16 +68,15 @@ export const FolderAutoMatchEditor = ({ songs, assignments, isDaylight, onManual
     const [restoringLocalInfo, setRestoringLocalInfo] = useState(false);
     const [completed, setCompleted] = useState(0);
     const [progressTotal, setProgressTotal] = useState(0);
-    const [statusBySongId, setStatusBySongId] = useState(new Map<string, string>());
-    // The near candidates of the last search, kept until the song is reported again.
-    const [nearBySongId, setNearBySongId] = useState(new Map<string, OnlineMetadataCandidate>());
+    const [reports, setReports] = useState(new Map<string, FolderMatchReport>());
+    const signatures = useMemo(() => new Map(songs.map(song => [song.id, song.fileSignature])), [songs]);
     const abortControllerRef = useRef<AbortController | null>(null);
     const selectAllRef = useRef<HTMLInputElement | null>(null);
     const eligibleSongs = useMemo(() => songs.filter(song => !song.noAutoMatch), [songs]);
     const selectedCount = eligibleSongs.reduce((count, song) => count + Number(selectedSongIds.has(song.id)), 0);
     const allSelected = eligibleSongs.length > 0 && selectedCount === eligibleSongs.length;
     const localInfoCount = songs.length - eligibleSongs.length;
-    const nearSongs = eligibleSongs.filter(song => selectedSongIds.has(song.id) && nearBySongId.has(song.id));
+    const { nearSongs, statusBySongId } = currentFolderMatchReports(songs, selectedSongIds, reports);
     const busy = running || restoringLocalInfo;
 
     useEffect(() => {
@@ -102,14 +101,10 @@ export const FolderAutoMatchEditor = ({ songs, assignments, isDaylight, onManual
 
     const report = (update: LocalSongMetadataMatchUpdate) => {
         setCompleted(value => value + 1);
-        setStatusBySongId(current => new Map(current).set(update.songId, describeUpdate(update)));
-        setNearBySongId((current) => {
-            if (!update.nearCandidate && !current.has(update.songId)) return current;
-            const next = new Map(current);
-            if (update.nearCandidate) next.set(update.songId, update.nearCandidate);
-            else next.delete(update.songId);
-            return next;
-        });
+        const entry = {
+            fileSignature: signatures.get(update.songId), text: describeUpdate(update), nearCandidate: update.nearCandidate,
+        };
+        setReports(current => new Map(current).set(update.songId, entry));
     };
 
     // One cancellable pass over `total` songs, `done` of them already reported.
@@ -133,18 +128,15 @@ export const FolderAutoMatchEditor = ({ songs, assignments, isDaylight, onManual
         if (selectedSongs.length === 0 || blockedReason) return;
         const { toSearch, settled } = partitionFolderAutoMatchSongs(selectedSongs, assignmentBySongId, getLocalSongAutoMatchSettings());
         // Known without a search: said at once, without asking any source.
-        setStatusBySongId(new Map(settled.map(({ song, outcome }) => [song.id, t(OUTCOME_KEYS[outcome])])));
-        setNearBySongId(new Map());
+        setReports(new Map(settled.map(({ song, outcome }) => [
+            song.id, { fileSignature: song.fileSignature, text: t(OUTCOME_KEYS[outcome]) },
+        ])));
         await runPass(selectedSongs.length, settled.length, options => batchAutoMatchLocalSongMetadata(toSearch, options));
     };
 
     const takeNearCandidates = async () => {
-        const confirmed = nearSongs.flatMap((song) => {
-            const candidate = nearBySongId.get(song.id);
-            return candidate ? [{ song, candidate }] : [];
-        });
-        if (confirmed.length === 0 || blockedReason) return;
-        await runPass(confirmed.length, 0, options => batchApplyConfirmedLocalSongMetadata(confirmed, options));
+        if (nearSongs.length === 0 || blockedReason) return;
+        await runPass(nearSongs.length, 0, options => batchApplyConfirmedLocalSongMetadata(nearSongs, options));
     };
 
     const useLocalInfo = async () => {

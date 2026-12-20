@@ -298,7 +298,7 @@ export const applyAutoMatchedOnlineMetadata = async (
     metadata: AutoMatchedOnlineMetadata,
     settings: LocalSongFieldPlanSettings,
     now = Date.now(),
-    options: { signal?: AbortSignal } = {},
+    options: { signal?: AbortSignal; expectedFileSignature?: string } = {},
 ): Promise<ApplyAutoMatchedOnlineMetadataResult> => appDatabase.transaction('rw', PLAN_TABLES(), async () => {
     const skipped = { status: 'skipped' } as const;
     if (options.signal?.aborted) return skipped;
@@ -307,6 +307,8 @@ export const applyAutoMatchedOnlineMetadata = async (
         appDatabase.local_library_assignments.get(songId),
     ]);
     if (!song || isLocalSongExcludedFromAutoMatch(song)) return skipped;
+    // The file can change again between confirming a folder match and this transaction.
+    if ('expectedFileSignature' in options && song.fileSignature !== options.expectedFileSignature) return skipped;
     if (!isLocalSongReadyForFieldPlan(song)) return skipped;
     const matched = withShownCoverKept(song, {
         ...song,
