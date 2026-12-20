@@ -40,7 +40,7 @@ describe('Android capabilities after the source migration', () => {
         for (const id of ['settings-android-sources', 'settings-mods', 'settings-toggle-track-click-filtered-queue', 'library-wall-home-wide-seam-toggle']) {
             expect(enabled(id), id).toBe(true);
         }
-        for (const id of ['settings-native-smtc', 'desktop-toggle-native-smtc', 'native-smtc-cover-size-512']) {
+        for (const id of ['settings-native-smtc', 'desktop-toggle-native-smtc', 'native-smtc-cover-size-512', 'clear-handwriting-stroke-cache']) {
             expect(enabled(id), id).toBe(false);
         }
     });
