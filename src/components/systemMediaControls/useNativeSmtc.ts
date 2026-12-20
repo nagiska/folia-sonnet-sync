@@ -189,7 +189,7 @@ export function useNativeSmtc({
         // 要另交一张时先作废：主进程换歌就丢掉缩略图，这一轮在交出前被换掉（A → B → A，B 还没读完）时，
         // 回到 A 不能还当作交过。
         deliveredRef.current = null;
-        let disposed = false;
+        const controller = new AbortController();
         const send = (artwork: NativeSmtcArtwork | null) => {
             // 交出去的不是字节（null 清掉缩略图、原址让主进程下载）时，下次照样读：换回这个挡位、读得到的地址来了。
             deliveredRef.current = artwork !== null && 'bytes' in artwork ? deliveryKey : null;
@@ -200,12 +200,10 @@ export function useNativeSmtc({
             send(null);
             return;
         }
-        void readSmtcArtwork(candidates, coverSize).then((artwork) => {
-            if (!disposed) send(artwork);
+        void readSmtcArtwork(candidates, coverSize, { signal: controller.signal }).then((artwork) => {
+            if (!controller.signal.aborted) send(artwork);
         });
-        return () => {
-            disposed = true;
-        };
+        return () => controller.abort();
     }, [active, api, coverSize, fallbackCoverUrl, registrationFailed, songCoverUrl, trackKey]);
 
     useEffect(() => {

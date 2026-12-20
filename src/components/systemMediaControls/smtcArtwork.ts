@@ -17,6 +17,9 @@ const passthroughMime = (type: SniffedImageType): string | null => (type !== nul
 const JPEG_QUALITY = 0.92;
 /** 交给主进程的封面最大字节数（和 electron/systemMediaControls/smtcArtwork.cjs 的 MAX_ARTWORK_BYTES 一致）。 */
 export const MAX_SMTC_ARTWORK_BYTES = 16 * 1024 * 1024;
+// 与主进程下载原图的限额一致，允许缩小后交付大于 16 MiB 的原图。
+const MAX_DOWNLOAD_BYTES = 48 * 1024 * 1024;
+const ARTWORK_FETCH_TIMEOUT_MS = 10_000;
 /** 原图档编出来超过 MAX_SMTC_ARTWORK_BYTES 时退回的边长：设置里的默认挡位。 */
 export const FALLBACK_SMTC_COVER_SIZE = 1024;
 
@@ -73,7 +76,7 @@ export const fitWithin = (width: number, height: number, limit: number | null): 
     return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 };
 
-export type ArtworkEncoder = (blob: Blob, limit: number | null, type: SniffedImageType) => Promise<{ bytes: Uint8Array; mimeType: string } | null>;
+export type ArtworkEncoder = (blob: Blob, limit: number | null, type: SniffedImageType, signal?: AbortSignal) => Promise<{ bytes: Uint8Array; mimeType: string } | null>;
 
 /**
  * 页面里整理封面：比挡位大的缩到挡位，读的一方未必解得开的格式重编码；不用缩、格式又认的原样交。缩放交给
@@ -81,7 +84,7 @@ export type ArtworkEncoder = (blob: Blob, limit: number | null, type: SniffedIma
  * 不在主线程画布上画。可能带透明的（PNG、GIF、webp、avif、认不出的）编成 PNG，透明的地方不变黑；JPEG、BMP 编成 JPEG。
  * 原图档编出来超过 MAX_SMTC_ARTWORK_BYTES 时退回按 FALLBACK_SMTC_COVER_SIZE 缩。解不开时为 null（换下一个地址）。
  */
-export const encodeArtworkInPage: ArtworkEncoder = async (blob, limit, type) => {
+export const encodeArtworkInPage: ArtworkEncoder = async (blob, limit, type, signal) => {
     const originalMime = blob.size <= MAX_SMTC_ARTWORK_BYTES ? passthroughMime(type) : null;
     if (limit === null && originalMime) {
         return { bytes: new Uint8Array(await blob.arrayBuffer()), mimeType: originalMime };
@@ -89,6 +92,7 @@ export const encodeArtworkInPage: ArtworkEncoder = async (blob, limit, type) => 
     const source = await createImageBitmap(blob);
     try {
         const encode = async (box: number | null) => {
+            signal?.throwIfAborted();
             const target = fitWithin(source.width, source.height, box);
             const resized = target.width !== source.width || target.height !== source.height;
             if (!resized && originalMime) {
@@ -97,6 +101,10 @@ export const encodeArtworkInPage: ArtworkEncoder = async (blob, limit, type) => 
             const bitmap = await createImageBitmap(source, resized
                 ? { resizeWidth: target.width, resizeHeight: target.height, resizeQuality: 'high' }
                 : {});
+            if (signal?.aborted) {
+                bitmap.close();
+                return null;
+            }
             const canvas = new OffscreenCanvas(target.width, target.height);
             const context = canvas.getContext('bitmaprenderer');
             if (!context) {
@@ -106,6 +114,7 @@ export const encodeArtworkInPage: ArtworkEncoder = async (blob, limit, type) => 
             context.transferFromImageBitmap(bitmap);
             const mimeType = type === 'jpeg' || type === 'bmp' ? 'image/jpeg' : 'image/png';
             const encoded = await canvas.convertToBlob(mimeType === 'image/jpeg' ? { type: mimeType, quality: JPEG_QUALITY } : { type: mimeType });
+            signal?.throwIfAborted();
             return { bytes: new Uint8Array(await encoded.arrayBuffer()), mimeType };
         };
         const first = await encode(limit);
@@ -116,6 +125,44 @@ export const encodeArtworkInPage: ArtworkEncoder = async (blob, limit, type) => 
     }
 };
 
+/** 每张图单独计时，超时可试下一张。换曲则整轮停止。没有 Content-Length 时也逐块检查大小。 */
+const readCandidate = async (url: string, fetchImpl: typeof fetch, signal?: AbortSignal): Promise<Blob | null> => {
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    const timer = globalThis.setTimeout(abort, ARTWORK_FETCH_TIMEOUT_MS);
+    try {
+        const response = await fetchImpl(url, { signal: controller.signal });
+        if (!response.body) return null;
+        if (!response.ok || Number(response.headers.get('content-length')) > MAX_DOWNLOAD_BYTES) {
+            await response.body.cancel();
+            return null;
+        }
+        const reader = response.body.getReader();
+        const chunks: BlobPart[] = [];
+        let total = 0;
+        try {
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                total += value.byteLength;
+                if (total > MAX_DOWNLOAD_BYTES || controller.signal.aborted) {
+                    await reader.cancel();
+                    return null;
+                }
+                chunks.push(value);
+            }
+        } finally {
+            reader.releaseLock();
+        }
+        controller.signal.throwIfAborted();
+        return new Blob(chunks, { type: response.headers.get('content-type') ?? '' });
+    } finally {
+        globalThis.clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
+    }
+};
+
 /**
  * 依次读候选地址，第一张读得到的按挡位缩好交出去。都读不到（跨域、自定义协议在主进程外打不开）时，第一个
  * http(s) 地址交原址，由主进程下载和缩；也没有时为 null。地址可能带凭据（Navidrome 的 getCoverArt），不进日志。
@@ -123,29 +170,33 @@ export const encodeArtworkInPage: ArtworkEncoder = async (blob, limit, type) => 
 export const readSmtcArtwork = async (
     candidates: string[],
     size: NativeSmtcCoverSize,
-    { fetchImpl = fetch, encode = encodeArtworkInPage }: { fetchImpl?: typeof fetch; encode?: ArtworkEncoder } = {},
+    { fetchImpl = fetch, encode = encodeArtworkInPage, signal }: { fetchImpl?: typeof fetch; encode?: ArtworkEncoder; signal?: AbortSignal } = {},
 ): Promise<NativeSmtcArtwork | null> => {
     const limit = coverSizeLimit(size);
     for (const url of candidates) {
-        let blob: Blob;
+        let blob: Blob | null;
         try {
-            const response = await fetchImpl(url);
-            if (!response.ok) continue;
-            blob = await response.blob();
+            signal?.throwIfAborted();
+            blob = await readCandidate(url, fetchImpl, signal);
         } catch (error) {
+            if (signal?.aborted) return null;
             console.info('[SMTC] could not read a cover candidate in the page', error instanceof Error ? error.name : typeof error);
             continue;
         }
-        if (blob.size === 0) continue;
+        if (!blob || blob.size === 0) continue;
         try {
             const type = sniffImageType(new Uint8Array(await blob.slice(0, 16).arrayBuffer()));
-            const encoded = await encode(blob, limit, type);
+            signal?.throwIfAborted();
+            const encoded = await encode(blob, limit, type, signal);
+            signal?.throwIfAborted();
             if (encoded && encoded.bytes.byteLength <= MAX_SMTC_ARTWORK_BYTES) return encoded;
         } catch (error) {
+            if (signal?.aborted) return null;
             // 解不开（不是图片、格式不支持）：换下一个地址。
             console.info('[SMTC] could not decode a cover candidate in the page', error instanceof Error ? error.name : typeof error);
         }
     }
+    if (signal?.aborted) return null;
     const remote = candidates.find(url => /^https?:\/\//i.test(url));
     return remote ? { url: remote, maxSize: limit } : null;
 };

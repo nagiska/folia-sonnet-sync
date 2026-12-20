@@ -284,18 +284,46 @@ describe('smtcArtwork', () => {
         expect(fitWithin(3000, 3000, null)).toEqual({ width: 3000, height: 3000 });
     });
 
+    it('cancels a blocked read on timeout and tries the next candidate', async () => {
+        vi.useFakeTimers();
+        try {
+            const fetchImpl = vi.fn<typeof fetch>().mockImplementationOnce((_url, options) => new Promise<Response>((_resolve, reject) => {
+                options?.signal?.addEventListener('abort', () => reject(new Error('timeout')), { once: true });
+            })).mockResolvedValueOnce(new Response(null, { status: 404 }));
+            const pending = readSmtcArtwork(['blob:slow', 'blob:next'], 512, { fetchImpl });
+            await vi.advanceTimersByTimeAsync(10_000);
+            await expect(pending).resolves.toBeNull();
+            expect(fetchImpl).toHaveBeenCalledTimes(2);
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it.each([true, false])('cancels oversized artwork before decoding (declared size: %s)', async declared => {
+        const cancel = vi.fn();
+        const chunk = new Uint8Array(1024 * 1024);
+        const body = new ReadableStream({ pull: controller => controller.enqueue(chunk), cancel });
+        const headers = new Headers();
+        if (declared) headers.set('content-length', String(49 * 1024 * 1024));
+        const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { headers }));
+        const encode = vi.fn();
+        await expect(readSmtcArtwork(['blob:oversize'], 512, { fetchImpl, encode })).resolves.toBeNull();
+        expect(encode).not.toHaveBeenCalled();
+        expect(cancel).toHaveBeenCalledOnce();
+    });
+
     it('takes the first cover it can read, and falls back to an http(s) address without logging it', async () => {
-        // jsdom 的 Blob 没有 arrayBuffer()：给一个 readSmtcArtwork 读得到的替身（文件头是 PNG，type 故意写错）。
+        // 文件头是 PNG，type 故意写错。
         const head = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-        const blob = { size: 16, type: 'application/octet-stream', slice: () => ({ arrayBuffer: async () => head.buffer }) };
         const encode = vi.fn(async () => ({ bytes: new Uint8Array([9]), mimeType: 'image/jpeg' }));
         const fetchImpl = vi.fn(async (url: string) => {
-            if (url.startsWith('blob:')) return { ok: true, blob: async () => blob } as unknown as Response;
+            if (url.startsWith('blob:')) return new Response(head, { headers: { 'content-type': 'application/octet-stream' } });
             throw new TypeError('CORS');
         }) as unknown as typeof fetch;
         await expect(readSmtcArtwork(['https://nd.example/c?t=secret', 'blob:x'], 300, { fetchImpl, encode }))
             .resolves.toEqual({ bytes: new Uint8Array([9]), mimeType: 'image/jpeg' });
-        expect(encode).toHaveBeenCalledWith(blob, 300, 'png');
+        expect(encode).toHaveBeenCalledWith(expect.objectContaining({ size: 16 }), 300, 'png', undefined);
         await expect(readSmtcArtwork(['https://nd.example/c?t=secret'], 'original', { fetchImpl, encode }))
             .resolves.toEqual({ url: 'https://nd.example/c?t=secret', maxSize: null });
         await expect(readSmtcArtwork(['folia-local://cover'], 512, { fetchImpl, encode })).resolves.toBeNull();
@@ -342,6 +370,26 @@ describe('useNativeSmtc', () => {
         });
         expect(setState.mock.calls.length).toBe(pushes + 1);
         expect(lastState()).toMatchObject({ positionSec: 80 });
+    });
+
+    it('aborts the old request on a cover change and the last one on unmount', async () => {
+        const signals: AbortSignal[] = [];
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => new Promise<Response>((_resolve, reject) => {
+            const signal = init?.signal;
+            if (!signal) throw new Error('expected an abort signal');
+            signals.push(signal);
+            signal.addEventListener('abort', () => reject(new Error('cancelled')), { once: true });
+        }));
+        render(options({ currentSong: songWithCover('blob:first'), cachedCoverUrl: 'blob:fallback' }));
+        render(options({ currentSong: songWithCover('blob:second') }));
+        await flush();
+        expect(signals.map(signal => signal.aborted)).toEqual([true, false]);
+        act(() => root?.unmount());
+        root = null;
+        await flush();
+        expect(signals.map(signal => signal.aborted)).toEqual([true, true]);
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
+        expect(setArtwork).not.toHaveBeenCalled();
     });
 
     it('hands over the cover of the chosen size for the current track', async () => {
