@@ -1060,6 +1060,31 @@ describe('providerAccountController · checking after a sign-in', () => {
         auth.checksAfterLogin.mockImplementation((providerId: OnlineProviderId) => providerId === 'gamma');
     });
 
+    it('checks the submitted method and waits for its setup before announcing completion', async () => {
+        auth.resolveLoginMethods.mockResolvedValueOnce([QUILL_METHODS[0], PASTE_METHOD]);
+        auth.checksAfterLogin.mockReturnValue(true);
+        const checking = deferred<ProviderSetupView | null>();
+        auth.checkAfterLogin.mockReturnValueOnce(checking.promise);
+        const controller = createController();
+        await controller.startLogin('quill');
+        await controller.selectLoginMethod('paste');
+        const submitted = controller.submitFormLogin('quill', { token: 'value' }, 'paste');
+        await manual.flush();
+        expect(controller.getSnapshot().login?.phase).toBe('checking');
+        expect(auth.checkAfterLogin).toHaveBeenCalledWith('quill', 'paste');
+        await expect(controller.selectLoginMethod('qq')).resolves.toEqual({ status: 'rejected', reason: 'not-retryable' });
+        checking.resolve(setupView());
+        await submitted;
+        expect(controller.getSnapshot()).toMatchObject({
+            login: null, lastLoginCompletion: null, activeProviderId: 'quill',
+            setup: { providerId: 'quill', origin: 'sign-in', view: setupView() },
+        });
+        await controller.finishSetup();
+        expect(controller.getSnapshot()).toMatchObject({
+            setup: null, lastLoginCompletion: { sessionId: 0, providerId: 'quill', outcome: 'completed' },
+        });
+    });
+
     it('says it checks, shows the check as a phase and completes when nothing is to be set up', async () => {
         accounts = createAccounts('gamma');
         const checking = deferred<ProviderSetupView | null>();

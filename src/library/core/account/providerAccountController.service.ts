@@ -770,7 +770,7 @@ export const createProviderAccountController = (deps: LibraryAccountControllerDe
     // ─── 表单式登录 ────────────────────────────────────────────────────
 
     // 方式自带的表单允许中途改选。旧请求只答复原来的调用方，不能向当前窗口发出登录完成的通知。
-    const formSuperseded = (attempt?: number): boolean => disposed || (attempt !== undefined && attempt !== loginSeq);
+    const formSuperseded = (attempt?: number): boolean => attempt !== undefined && attempt !== loginSeq;
     const ignoredFormLogin = (providerId: OnlineProviderId): LibraryLoginCompletion => ({
         sessionId: 0, providerId, outcome: 'activation-declined',
     });
@@ -781,29 +781,40 @@ export const createProviderAccountController = (deps: LibraryAccountControllerDe
      * 表单登录没有会话，sessionId 用 0。
      */
     const completeFormLogin = async (providerId: OnlineProviderId, attempt?: number): Promise<LibraryLoginCompletion> => {
-        const complete = (outcome: LibraryLoginOutcome): LibraryLoginCompletion => {
-            const completion = { sessionId: 0, providerId, outcome };
-            batch(() => { lastLoginCompletion = completion; });
-            return completion;
-        };
-        if (formSuperseded(attempt)) return ignoredFormLogin(providerId);
+        if (disposed || formSuperseded(attempt)) return ignoredFormLogin(providerId);
         let refreshed = false;
         try {
             refreshed = await providerAccounts.refresh(providerId, 'sign-in');
         } catch (error) {
             log('warn', 'login:refresh-error', { providerId, ...describeLoginError(error) });
         }
-        if (formSuperseded(attempt)) return ignoredFormLogin(providerId);
+        if (disposed || formSuperseded(attempt)) return ignoredFormLogin(providerId);
+        let view: ProviderSetupView | null = null;
+        const complete = (outcome: LibraryLoginOutcome): LibraryLoginCompletion => {
+            if (disposed || formSuperseded(attempt)) return ignoredFormLogin(providerId);
+            const completion = { sessionId: 0, providerId, outcome };
+            // 有清单时由 finishSetup 报完成，窗口留在清单上。
+            if (!view) batch(() => { lastLoginCompletion = completion; });
+            return completion;
+        };
         if (!refreshed) return complete('refresh-failed');
+        const current = login;
+        if (attempt !== undefined && current?.id === attempt && current.checksAfterLogin) {
+            batch(() => { login = { ...current, stage: 'checking' }; });
+            view = await checkAfterLogin(providerId, current.selectedMethodId);
+            if (formSuperseded(attempt)) return ignoredFormLogin(providerId);
+        }
         const needsActivation = providerId !== activeProviderId();
         batch(() => {
             login = null;
             watchLocalService(null);
+            if (view) showSetup(providerId, view, 'sign-in', 0);
         });
         if (!needsActivation) return complete('completed');
-        const result = await openSwitchRequest(providerId, 'activate-after-login');
-        if (formSuperseded(attempt)) return ignoredFormLogin(providerId);
-        return complete(result.status === 'switched' ? 'completed' : 'activation-declined');
+        const outcome = openSwitchRequest(providerId, 'activate-after-login')
+            .then((result): LibraryLoginOutcome => (result.status === 'switched' ? 'completed' : 'activation-declined'));
+        if (view && setup?.pending?.sessionId === 0) setup.pending.outcome = outcome;
+        return complete(await outcome);
     };
 
     /**
