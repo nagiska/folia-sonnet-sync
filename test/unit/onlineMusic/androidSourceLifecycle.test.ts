@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Capacitor } from '@capacitor/core';
 import { createFoliumPageStore } from '@/mods/folium/registries/sourcePageStore';
+import { FOLIUM_HOST_VERSION } from '@/mods/folium/shared';
 import { createFoliumSourceError } from '@/mods/folium/sources/errors';
 import { createFoliumI18n } from '@/mods/folium/sources/i18n';
 import { createAndroidSource } from '@/nativeBridge/api/netease/localSource';
@@ -43,6 +44,7 @@ const setup = (apiBase = sourceApiBase('extension')) => {
         translate: text.text,
         error: createFoliumSourceError,
         isPureMusicText: () => false,
+        folium: { ...FOLIUM_HOST_VERSION },
         call: async () => { throw new Error('Unexpected RPC'); },
         pageStore: id => createFoliumPageStore(id, controller.signal),
         web: { apiBase },

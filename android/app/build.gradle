@@ -51,6 +51,7 @@ android {
         // CI 里每次构建都新生成调试 keystore，签名不一致就装不上新包（必须先卸载）。
         // 配了固定 keystore 时调试包也用它签，之后的版本就能直接覆盖安装。
         debug {
+            versionNameSuffix '-main'
             if (hasReleaseKeystore) {
                 signingConfig signingConfigs.release
             }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FOLIUM_HOST_VERSION } from '@/mods/folium/shared';
 import { createFoliumSourceError } from '@/mods/folium/sources/errors';
 import { createFoliumI18n } from '@/mods/folium/sources/i18n';
 import type { WebSourceEnv } from '@/services/onlineMusic/web/foliumWebSource';
@@ -22,6 +23,7 @@ const envOf = (modId: string): WebSourceEnv => {
         translate: text.text,
         error: createFoliumSourceError,
         isPureMusicText: () => false,
+        folium: { ...FOLIUM_HOST_VERSION },
         call: async () => { throw new Error('No desktop RPC in this test'); },
         pageStore: id => ({
             get: key => storage.get(`${id}:${key}`) ?? null,

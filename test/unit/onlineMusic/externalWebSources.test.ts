@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FOLIUM_HOST_VERSION } from '@/mods/folium/shared';
 import type { FoliumSourceDef } from '@/mods/folium/sources/contract';
 import { sourcesRegistry } from '@/mods/folium/registries/sources';
 import { getOnlineMusicProvider } from '@/services/onlineMusic/providerRegistry';
@@ -149,6 +150,8 @@ describe('loadExternalWebSources', () => {
         expect(created[0].web).toEqual({ apiBase: '/demo' });
         expect(created[0].modId).toBe('ext-demo');
         expect(typeof created[0].pageStore).toBe('function');
+        // The module has no folium API: the env says which Folium the host speaks, as folium.host.folium.
+        expect(created[0].folium).toEqual({ major: FOLIUM_HOST_VERSION.major, minor: FOLIUM_HOST_VERSION.minor });
         await expect(created[0].call('anything')).rejects.toThrow(/no main entry/);
         expect(info.mock.calls.some(([line]) => String(line).startsWith('[ExternalWebSources] ext-demo 1.2.3 registered'))).toBe(true);
     });
@@ -237,6 +240,7 @@ it('revokes an Android source and its page store together while keeping existing
     const id = 'android-sourceSrc';
     localStorage.setItem('online_provider:' + id + ':sample', 'existing');
     const env = created[0];
+    expect(env.folium).toEqual(FOLIUM_HOST_VERSION);
     expect(() => env.pageStore('other')).toThrow();
     const page = env.pageStore(id);
     expect(page.get('sample')).toBe('existing');

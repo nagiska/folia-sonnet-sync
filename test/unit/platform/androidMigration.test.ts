@@ -31,6 +31,20 @@ afterEach(() => {
 });
 
 describe('Android capabilities after the source migration', () => {
+    it('offers Android mods and the new playback controls without Windows media commands', () => {
+        const enabled = (id: string) => {
+            const command = COMMAND_PALETTE_COMMANDS.find(entry => entry.id === id);
+            expect(command, id).toBeDefined();
+            return isCommandPaletteCommandEnabled(command!);
+        };
+        for (const id of ['settings-android-sources', 'settings-mods', 'settings-toggle-track-click-filtered-queue', 'library-wall-home-wide-seam-toggle']) {
+            expect(enabled(id), id).toBe(true);
+        }
+        for (const id of ['settings-native-smtc', 'desktop-toggle-native-smtc', 'native-smtc-cover-size-512']) {
+            expect(enabled(id), id).toBe(false);
+        }
+    });
+
     it('keeps local library settings out of navigation, search and commands', () => {
         expect(searchEntries(true).some(entry => entry.sectionId === 'localLibrary')).toBe(false);
         for (const command of localLibraryCommands) expect(isCommandPaletteCommandEnabled(command), command.id).toBe(false);

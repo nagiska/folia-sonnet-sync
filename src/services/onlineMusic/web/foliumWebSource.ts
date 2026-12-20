@@ -13,6 +13,7 @@ import { createFoliumPageStore, registerFoliumSource } from '../../../mods/foliu
 import { foliumModTextNamespace } from '../../../mods/folium/registries/sourceText';
 import { createFoliumI18n } from '../../../mods/folium/sources/i18n';
 import { createFoliumSourceError } from '../../../mods/folium/sources/errors';
+import { FOLIUM_HOST_VERSION } from '../../../mods/folium/shared';
 import { FOLIUM_LYRICS_HELPERS } from '../../../mods/folium/sharedHelpers';
 import { markFoliumSourceMod } from '../../../mods/runtime/guard';
 import { registerCoverUrlRule } from '../../../utils/coverUrl';
@@ -66,6 +67,11 @@ export interface WebSourceEnv {
     error(code: FoliumSourceErrorCode, message: string, details?: FoliumSourceErrorDetails): FoliumSourceError;
     isPureMusicText(text: string | null | undefined): boolean;
     pageStore(sourceId: string): FoliumSourcePageStore;
+    /**
+     * 宿主的 Folium 版本，同 `folium.host.folium`：网页的模块没有 folium API，按它决定用不用较新的成员
+     * （例如 2.3 的 `FoliumSourceLoginMethod.form`）。
+     */
+    folium: { major: number; minor: number };
 }
 
 export interface FoliumWebSource {
@@ -123,6 +129,7 @@ export const registerFoliumWebSource = ({ package: source, create, proxiedCoverH
             if (lifetime && !manifest.sources.some(source => source.id === id)) throw new Error('Unexpected source store');
             return createFoliumPageStore(id, lifetime);
         },
+        folium: { major: FOLIUM_HOST_VERSION.major, minor: FOLIUM_HOST_VERSION.minor },
     };
 
     markFoliumSourceMod(modId, true);
