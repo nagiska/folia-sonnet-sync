@@ -131,6 +131,10 @@ jobs:
           if [[ -n "$DEDICATUS_BASE" ]]; then args=(--base "$DEDICATUS_BASE"); fi
           npm run dedicatus -- --lint --github "${args[@]}"
 
+      - name: Check Android daily recommendations in portrait and landscape
+        if: startsWith(github.ref, 'refs/heads/sync/android-v')
+        run: npm run test:component -- test/component/homeBehavior.spec.ts --grep "Android daily recommendations" --workers=1
+
   typecheck-sync-server:
     name: Typecheck sync-server
     if: github.event_name == 'push' || github.event.pull_request.draft == false

@@ -207,6 +207,43 @@ const expectDirectoryClosed = async (page: Page) => {
 const FOCUSED_DIRECTORY_COMMANDS = ['directory-toggle-hidden', 'directory-rescan-root', 'directory-remove-root', 'directory-clear-ignore'];
 const scopeCommands = async (page: Page) => (await directoryCommands(page)).filter(id => !FOCUSED_DIRECTORY_COMMANDS.includes(id));
 
+test('Android daily recommendations stay readable and open in one tap after rotation', async ({ page, mount }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.addInitScript(() => { Object.assign(window, { androidBridge: {} }); });
+    await mountHome(mount, page);
+    // The probe mounts Home alone. Reserve room for the Android player across rotations.
+    await page.addStyleTag({ content: `
+        [data-probe-host] { bottom: 96px; }
+        html { font-size: 86%; }
+        @media (orientation: landscape) { html { font-size: 72%; } }
+    ` });
+    const radio = page.locator('[data-grid-view-tab="radio"]');
+    await expect(radio).toHaveText('Radio');
+    await radio.click();
+    const daily = page.locator('[data-home-daily]');
+    await expect(daily).toHaveAccessibleName('Daily Recommendations');
+    for (const [width, height] of [[360, 740], [800, 360], [568, 320]]) {
+        await page.setViewportSize({ width, height });
+        await expect(daily).toBeInViewport({ ratio: 1 });
+        await expect.poll(() => page.evaluate(() => {
+            const scroll = document.querySelector('[data-grid3d-slider]');
+            const card = scroll?.querySelector('[data-grid3d-index="0"]');
+            const caption = scroll?.nextElementSibling;
+            const tabs = document.querySelector('[data-home-online-tabs]');
+            if (!scroll || !card || !caption || !tabs) return false;
+            const bounds = card.getBoundingClientRect();
+            const viewport = scroll.getBoundingClientRect();
+            return tabs.getBoundingClientRect().bottom <= viewport.top + 1
+                && tabs.scrollWidth <= tabs.clientWidth
+                && bounds.top >= viewport.top - 1 && bounds.bottom <= viewport.bottom + 1
+                && caption.getBoundingClientRect().bottom <= innerHeight - 95;
+        })).toBe(true);
+    }
+    await daily.click();
+    await expect.poll(async () => (await lastOpened(page))?.key)
+        .toBe(`online:${A}:daily_recommendations:daily_recommendations`);
+});
+
 for (const suite of SUITES) {
 test.describe(`[${suite}] online tabs`, () => {
     test('the playlist tab lists the account playlists with the cloud drive second', async ({ mount, page }) => {

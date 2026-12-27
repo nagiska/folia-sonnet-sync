@@ -41,6 +41,7 @@ import { buildOnlineGridTabs, OnlineGridTabsRow } from './OnlineGridTabs';
 import { openSettings } from '../../../../stores/useSettingsModalStore';
 import { useUpdateIndicator } from '../../../../hooks/useUpdateIndicator';
 import { useIsBottomLayoutCompact } from '../../../../stores/useBottomDockStore';
+import { isCapacitorAndroid } from '../../../../platform/runtime';
 
 // src/library/suites/grid/home/Grid3D.tsx
 // Glassmorphic interactive desktop home view replacing the legacy 3D carousel.
@@ -393,6 +394,7 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
     // 一个音源都没启用时没有二级页签可言（页都是空的），只留「去启用音源」那块提示。
     const onlineTabs = noOnlineSources ? [] : buildOnlineGridTabs(onlineGroup, homeViewTab, selectHomeTab);
     const onlineTabsLabel = t('home.onlineTabsLabel', { source: onlineGroup?.label ?? '' });
+    const androidOnline = isOnlineTab && isCapacitorAndroid();
 
     useGrid3DTabKeys({
         isActive: isInteractive,
@@ -419,14 +421,14 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
                     backdrop-filter 的取样根截断在容器里。这一层横着裁切：滑出去的两层由它收掉，
                     纵向不裁：扫库进度气泡是往下弹的，要留它出去。 */}
                 <div className="relative overflow-x-clip">
-                {/* 纵向留白两档一致，按桌面档：上内边距一直是 32px（p-8 的纵向那半）。
+                {/* Android 在线页收紧纵向间距，给文字页签和卡片留出空间。
                     两档都用三等分：两侧各占一份剩余宽度，中间那一块恰好落在页面正中。
                     桌面档中间是页签胶囊；紧凑档页签收进了左侧菜单，中间放当前页签的名字，
                     换页签、加页签都不会让它偏。
                     中间这一块是 auto 宽、不参与伸缩：窗口再窄也不压它，先让两边让出位置。
                     横向在窄窗口收窄到 16px；窗口很窄时只收每个页签的左右内边距。 */}
                 <div
-                    className="items-center w-full max-w-7xl mx-auto px-4 md:px-8 py-8 transition-transform duration-300 ease-out grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+                    className={`items-center w-full max-w-7xl mx-auto px-4 md:px-8 ${androidOnline ? 'py-[clamp(6px,1.8dvh,16px)]' : 'py-8'} transition-transform duration-300 ease-out grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]`}
                     style={{ transform: isCompact && isCompactSearchOpen ? 'translateX(-100%)' : 'translateX(0)' }}
                 >
                     {/* Left title and settings */}
@@ -910,6 +912,7 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
                         declaredHomeActions={declaredActions}
                         tabs={onlineTabs}
                         tabsLabel={onlineTabsLabel}
+                        androidOnline={androidOnline}
                     />
                 ) : homeViewTab === 'local' ? (
                     <div className="w-full h-full flex-1">

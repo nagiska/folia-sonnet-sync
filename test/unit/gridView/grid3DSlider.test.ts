@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    fitAndroidOnlineCover,
     getGrid3DCardGeometryKey,
     getGrid3DItemsSignature,
     getGrid3DTargetScrollLeft,
@@ -16,6 +17,20 @@ import {
 
 // test/unit/gridView/grid3DSlider.test.ts
 // Verifies collection cards use real descriptions instead of a hard-coded symbol.
+
+describe('Android online covers', () => {
+    it('leaves room for the focused cover and both caption lines in a short viewport', () => {
+        for (const height of [105, 142, 190, 264, 360]) {
+            const size = fitAndroidOnlineCover(height, 208);
+            expect(size).toBeGreaterThan(0);
+            expect(size * 1.1 + 52).toBeLessThanOrEqual(height);
+        }
+    });
+
+    it('keeps the normal size when there is enough space', () => {
+        expect(fitAndroidOnlineCover(450, 192)).toBe(192);
+    });
+});
 
 describe('getGrid3DSliderSecondaryText', () => {
     it('uses the full local folder path as secondary text', () => {

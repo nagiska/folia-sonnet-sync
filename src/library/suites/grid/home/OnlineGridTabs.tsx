@@ -3,6 +3,8 @@ import { Compass, Disc3, ListMusic, Radio } from 'lucide-react';
 import type { LibraryHomeGroupView, LibraryHomeOnlineTab, LibraryHomeTabKey } from '../../../core/home/homeModel.contract';
 import type { DesktopGrid3DAction } from './DesktopGrid3DSurface';
 import { GridViewTabs } from './GridViewTabs';
+import { isCapacitorAndroid } from '../../../../platform/runtime';
+import { AndroidOnlineTabs } from './AndroidOnlineTabs';
 
 // src/library/suites/grid/home/OnlineGridTabs.tsx
 // 在线组的二级页签（歌单 / 推荐 / 探索 / 专辑）在网格首页里的样子：和本地、Navidrome 的 section 一样，是顶部胶囊
@@ -38,6 +40,7 @@ export const buildOnlineGridTabs = (
 /** 没有卡片列表的在线页上的二级页签：位置与 DesktopGrid3DSurface 的那一行相同（顶部胶囊正下方、同一条中线）。 */
 export const OnlineGridTabsRow: React.FC<{ tabs: DesktopGrid3DAction[]; isDaylight: boolean; label: string }> = ({ tabs, isDaylight, label }) => {
     if (tabs.length === 0) return null;
+    if (isCapacitorAndroid()) return <AndroidOnlineTabs tabs={tabs} isDaylight={isDaylight} label={label} />;
     return (
         <div className="pointer-events-none absolute inset-x-0 top-2 z-10 flex justify-center px-4" data-home-online-tabs>
             <GridViewTabs tabs={tabs} isDaylight={isDaylight} label={label} />

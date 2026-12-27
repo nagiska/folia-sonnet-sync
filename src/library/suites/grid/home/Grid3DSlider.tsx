@@ -33,6 +33,7 @@ interface Grid3DSliderProps {
     emptyMessage?: string;
     isDaylight: boolean;
     hasFloatingPlayer?: boolean;
+    androidOnline?: boolean;
     /** 卡与卡之间的空隙（px）；缺省 GRID3D_CARD_GAP。首页 Folia 的标签页签给得更宽（用户定，和歌单区分开）。 */
     cardGap?: number;
 }
@@ -81,6 +82,14 @@ export const getGrid3DSliderSummaryText = (
 const DISCRETE_WHEEL_PIXEL_THRESHOLD = 40;
 const DISCRETE_WHEEL_DISTANCE_MULTIPLIER = 3;
 const GRID3D_CARD_GAP = 48;
+
+const SHORT_CARD_ZOOM = 1.1;
+const CAPTION_HEIGHT = 52;
+
+// The slider's own height already excludes the tab row, safe area and player.
+export const fitAndroidOnlineCover = (height: number, baseSize: number): number => (
+    Math.min(baseSize, Math.max(1, Math.floor((height - CAPTION_HEIGHT - 12) / SHORT_CARD_ZOOM)))
+);
 export const GRID3D_WINDOW_RADIUS = 18;
 export const GRID3D_LEAP_CARDS = 4;
 const PROGRAMMATIC_SCROLL_SETTLE_PX = 3;
@@ -226,6 +235,7 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
     emptyMessage,
     isDaylight,
     hasFloatingPlayer = false,
+    androidOnline = false,
     cardGap = GRID3D_CARD_GAP,
 }) => {
     const { t } = useTranslation();
@@ -311,9 +321,11 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
         && containerSize.width >= 2000
         && containerSize.height >= (hasFloatingPlayer ? 780 : 720);
 
-    const coverSize = useCompactMetrics
+    const baseSize = useCompactMetrics
         ? (isDesktopWidth ? 208 : 192)
         : (isDesktopWidth ? (isUltraDesktop ? 360 : isLargeDesktop ? 312 : 218) : 224);
+    const shortCards = androidOnline && containerSize.height > 0 && containerSize.height < 480;
+    const coverSize = shortCards ? fitAndroidOnlineCover(containerSize.height, baseSize) : baseSize;
     const edgePadding = Math.max(0, (containerSize.width - coverSize) / 2);
 
     const safeFocusedIndex = clampFocusedIndex(focusedIndex, items.length);
@@ -341,7 +353,7 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
         if (!container) return undefined;
         const maxDist = 600;
         const isImage = grid3dCardStyle === 'image';
-        const peakScale = isImage ? 1.25 : 1.2;
+        const peakScale = shortCards ? SHORT_CARD_ZOOM : isImage ? 1.25 : 1.2;
         const minScale = 0.5;
         const cards = container.querySelectorAll<HTMLElement>('[data-grid3d-index]');
         const viewportWidth = container.clientWidth;
@@ -359,7 +371,7 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
 
             const scale = peakScale - (peakScale - minScale) * tValue;
             const opacity = Math.max(0.15, 1.0 - 0.85 * tValue);
-            const y = -6 * (1 - tValue);
+            const y = shortCards ? 0 : -6 * (1 - tValue);
             const z = Math.max(1, Math.round(10 - 9 * tValue));
 
             el.style.transform = `scale(${scale}) translateY(${y}px)`;
@@ -368,7 +380,7 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
         }
 
         return closestIndex;
-    }, [cardPitch, coverSize, edgePadding, grid3dCardStyle, items.length]);
+    }, [cardPitch, coverSize, edgePadding, grid3dCardStyle, items.length, shortCards]);
 
     const reportFocusedIndex = useCallback((index: number) => {
         const nextIndex = clampFocusedIndex(index, items.length);
@@ -773,7 +785,7 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
                 onMouseMove={handleMouseMove}
                 onMouseUp={handleMouseUpOrLeave}
                 onMouseLeave={handleMouseUpOrLeave}
-                className={`w-full flex items-center overflow-x-auto overflow-y-hidden py-24 custom-scrollbar focus:outline-none ${
+                className={`w-full flex items-center overflow-x-auto overflow-y-hidden ${shortCards ? 'min-h-0 flex-1' : 'py-24'} custom-scrollbar focus:outline-none ${
                     isInteractive ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
                 }`}
                 style={{ scrollbarWidth: 'none' }}
@@ -782,7 +794,7 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
                     {isLoading ? (
                         Array.from({ length: 5 }).map((_, index) => (
                             <div key={`skeleton-${index}`} className="shrink-0 pointer-events-none select-none">
-                                {grid3dCardStyle === 'image' ? (
+                                {shortCards || grid3dCardStyle === 'image' ? (
                                     <div
                                         className="aspect-square rounded-2xl animate-pulse bg-zinc-200/20 dark:bg-zinc-800/20 border border-white/5 shadow-inner"
                                         style={{ width: coverSize, height: coverSize }}
@@ -852,10 +864,10 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
                                     ) : (
                                         <div
                                             {...{ [MORPH_FRAME_ATTR]: '' }}
-                                            className="rounded-xl border p-4 flex flex-col items-center backdrop-blur-md shadow-lg hover:shadow-2xl theme-polaroid-card"
+                                            className={`rounded-xl border ${shortCards ? 'p-[5px]' : 'p-4'} flex flex-col items-center backdrop-blur-md shadow-lg hover:shadow-2xl theme-polaroid-card`}
                                             style={{ width: coverSize }}
                                         >
-                                            <div className="w-full aspect-square rounded-lg overflow-hidden bg-zinc-800/20 relative shadow-inner mb-4 flex items-center justify-center">
+                                            <div className={`w-full aspect-square rounded-lg overflow-hidden bg-zinc-800/20 relative shadow-inner ${shortCards ? '' : 'mb-4'} flex items-center justify-center`}>
                                                 {item.coverUrl && loadedIndices.has(index) ? (
                                                     <img src={getSizedCoverUrl(item.coverUrl, coverSize)} alt={typeof displayName === 'string' ? displayName : ''} loading="lazy" decoding="async" className="w-full h-full object-cover pointer-events-none select-none" />
                                                 ) : (
@@ -863,7 +875,7 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
                                                 )}
                                             </div>
 
-                                            <div className="w-full text-left pt-2 min-w-0">
+                                            <div className={shortCards ? 'hidden' : 'w-full text-left pt-2 min-w-0'}>
                                                 <h3 {...{ [CARD_TITLE_ATTR]: '' }} className="font-bold text-sm truncate max-w-full tracking-tight">
                                                     {displayName}
                                                 </h3>
@@ -896,14 +908,15 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
 
             {!isLoading && focusedItem && (
                 <div
-                    className={`relative shrink-0 text-center z-10 px-8 pointer-events-none ${
-                        hasFloatingPlayer ? 'pt-6 md:pt-8 pb-0 -mb-4 md:-mb-6' : 'pt-5 md:pt-6 pb-4'
+                    style={shortCards ? { height: CAPTION_HEIGHT } : undefined}
+                    className={`relative shrink-0 text-center z-10 pointer-events-none ${
+                        androidOnline ? 'px-3 py-[4px]' : hasFloatingPlayer ? 'px-8 pt-6 md:pt-8 pb-0 -mb-4 md:-mb-6' : 'px-8 pt-5 md:pt-6 pb-4'
                     }`}
                 >
-                    <h3 className="font-bold text-2xl truncate max-w-xl mx-auto" style={{ color: 'var(--text-primary)' }}>
+                    <h3 className={`font-bold truncate max-w-xl mx-auto ${androidOnline ? 'text-[18px] leading-[24px]' : 'text-2xl'}`} style={{ color: 'var(--text-primary)' }}>
                         {focusedDisplayName}
                     </h3>
-                    <p className="text-xs opacity-50 font-mono mt-1" style={{ color: 'var(--text-secondary)' }}>
+                    <p className={androidOnline ? 'truncate text-[14px] leading-[20px]' : 'text-xs opacity-50 font-mono mt-1'} style={{ color: 'var(--text-secondary)' }}>
                         {focusedItem.trackCount !== undefined ? `${focusedItem.trackCount} ${t('playlist.tracks') || 'songs'}` : ''}
                         {focusedSecondaryText ? ` • ${focusedSecondaryText}` : ''}
                     </p>

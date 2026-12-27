@@ -13,6 +13,8 @@ import { DEFAULT_DIRECTORY_SESSION_ID, hasDirectorySessionState } from '../../..
 import { homeCardToDirectoryItem } from '../../../core/directory/directoryItems';
 import { getLibraryDirectorySession, useLibraryDirectorySessionStore } from '../../../core/directory/useLibraryDirectorySessionStore';
 import { useHomeCardPosition } from '../../../../hooks/useHomeCardPosition';
+import { DAILY_RECOMMENDATIONS_CARD_ID } from '../../../core/home/homeCards';
+import { AndroidOnlineTabs } from './AndroidOnlineTabs';
 
 // src/library/suites/grid/home/DesktopGrid3DSurface.tsx
 // Shared desktop home surface that keeps Grid3D slider and GridMap controls visually consistent.
@@ -38,6 +40,7 @@ interface DesktopGrid3DSurfaceProps {
     tabs?: DesktopGrid3DAction[];
     /** 二级页签那一组的读屏名。 */
     tabsLabel?: string;
+    androidOnline?: boolean;
     actions?: DesktopGrid3DAction[];
     isInteractive?: boolean;
     isLoading?: boolean;
@@ -68,6 +71,7 @@ export const DesktopGrid3DSurface: React.FC<DesktopGrid3DSurfaceProps> = ({
     onSelect,
     tabs = [],
     tabsLabel,
+    androidOnline = false,
     actions = [],
     isInteractive = true,
     isLoading = false,
@@ -146,6 +150,10 @@ export const DesktopGrid3DSurface: React.FC<DesktopGrid3DSurfaceProps> = ({
         onSelect(item, sourceIndex >= 0 ? sourceIndex : index);
     };
 
+    const daily = androidOnline && !isLoading
+        ? visibleItems.find(item => item.type === 'daily_recommendations' && item.id === DAILY_RECOMMENDATIONS_CARD_ID)
+        : undefined;
+
     return (
         <div data-ponder-page-scope="grid-page" className="w-full h-full min-h-0 flex flex-col justify-center relative">
             {/* One row under the home header, on the header's own max-w-7xl grid so it shares its
@@ -153,48 +161,59 @@ export const DesktopGrid3DSurface: React.FC<DesktopGrid3DSurfaceProps> = ({
                 types) sits right under the header's view capsule, the library actions on the right
                 under the search box. The row itself lets clicks through to the grid; only the
                 controls take them. */}
-            <div className="pointer-events-none absolute inset-x-0 top-2 z-10">
-                <div className="mx-auto grid w-full max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 md:px-8">
-                    <div />
-                    <div className="flex justify-center">
-                        {(!isLoading || tabs.length > 0) && (
-                            <GridViewTabs
-                                tabs={tabs}
-                                isDaylight={isDaylight}
-                                onOpenMap={isLoading ? undefined : openGridMap}
-                                mapLabel={mapButtonLabel}
-                                mapIcon={<MapIcon size={13} />}
-                                ponderId={ponderControls}
-                                label={tabsLabel}
-                            />
-                        )}
-                    </div>
+            {androidOnline ? (
+                <AndroidOnlineTabs
+                    tabs={tabs}
+                    label={tabsLabel}
+                    isDaylight={isDaylight}
+                    mapLabel={mapButtonLabel}
+                    onOpenMap={isLoading ? undefined : openGridMap}
+                    onOpenDaily={daily && isInteractive && !showGridMap ? () => handleVisibleSelect(daily, visibleItems.indexOf(daily)) : undefined}
+                />
+            ) : (
+                <div className="pointer-events-none absolute inset-x-0 top-2 z-10">
+                    <div className="mx-auto grid w-full max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 md:px-8">
+                        <div />
+                        <div className="flex justify-center">
+                            {(!isLoading || tabs.length > 0) && (
+                                <GridViewTabs
+                                    tabs={tabs}
+                                    isDaylight={isDaylight}
+                                    onOpenMap={isLoading ? undefined : openGridMap}
+                                    mapLabel={mapButtonLabel}
+                                    mapIcon={<MapIcon size={13} />}
+                                    ponderId={ponderControls}
+                                    label={tabsLabel}
+                                />
+                            )}
+                        </div>
 
-                    <div className="flex min-w-0 justify-end">
-                        {actions.length > 0 && (
-                            <div data-ponder={ponderControls} className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
-                                {actions.map(action => (
-                                    <button
-                                        key={action.id}
-                                        onClick={action.onClick}
-                                        disabled={action.disabled}
-                                        title={action.title}
-                                        className={`flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium backdrop-blur-md transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${chrome.pill} ${
-                                            action.active ? chrome.strongText : chrome.softText
-                                        }`}
-                                    >
-                                        {action.icon}
-                                        <span className="whitespace-nowrap">{action.label}</span>
-                                    </button>
-                                ))}
-                            </div>
-                        )}
+                        <div className="flex min-w-0 justify-end">
+                            {actions.length > 0 && (
+                                <div data-ponder={ponderControls} className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+                                    {actions.map(action => (
+                                        <button
+                                            key={action.id}
+                                            onClick={action.onClick}
+                                            disabled={action.disabled}
+                                            title={action.title}
+                                            className={`flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium backdrop-blur-md transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${chrome.pill} ${
+                                                action.active ? chrome.strongText : chrome.softText
+                                            }`}
+                                        >
+                                            {action.icon}
+                                            <span className="whitespace-nowrap">{action.label}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
-            </div>
-
+            )}
             <Grid3DSlider
                 key={focusMemoryScope}
+                androidOnline={androidOnline}
                 items={visibleItems}
                 focusedIndex={visibleFocusedIndex}
                 onFocusedIndexChange={handleVisibleFocusedIndexChange}
