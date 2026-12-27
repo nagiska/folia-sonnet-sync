@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence } from 'framer-motion';
 import LyricMatchDialog from '../../modal/lyric-match/LyricMatchDialog';
 import UnavailableReplacementDialog from '../../modal/UnavailableReplacementDialog';
+import ContributorsWindow from '../../contributors/ContributorsWindow';
 import SettingsModal from '../../modal/SettingsModal';
 import ConfirmDialog from '../../shared/ConfirmDialog';
 import PerfCheckOffer from '../../perfCheck/PerfCheckOffer';
@@ -43,6 +44,7 @@ const AppDialogs: React.FC<AppDialogsProps> = ({ model }) => {
                 document.body,
             )}
 
+            <ContributorsWindow />
             {lyricMatchDialog && <LyricMatchDialog {...lyricMatchDialog} />}
             {unavailableReplacementDialog && <UnavailableReplacementDialog {...unavailableReplacementDialog} />}
             {wallpaperEntryConfirmDialog && <ConfirmDialog {...wallpaperEntryConfirmDialog} />}

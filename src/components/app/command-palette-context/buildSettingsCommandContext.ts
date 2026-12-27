@@ -33,6 +33,7 @@ import { useSettingsModalStore } from '../../../stores/useSettingsModalStore';
 import { useStageSettingsStore } from '../../../stores/useStageSettingsStore';
 import { useSleepTimerStore } from '../../../stores/useSleepTimerStore';
 import { useTypographySettingsStore } from '../../../stores/useTypographySettingsStore';
+import { useThemeSettingsStore } from '../../../stores/useThemeSettingsStore';
 import { useThemeQuickEditorStore } from '../../../stores/useThemeQuickEditorStore';
 import { usePlayerBottomBarLayoutStore } from '../../../stores/usePlayerBottomBarLayoutStore';
 import type { SongResult } from '../../../types';
@@ -85,6 +86,14 @@ export const buildSettingsCommandContext = (
         setAppLanguagePreference: modal.handleSetAppLanguagePreference,
         toggleTransparentBackground: deps.toggleTransparentBackground,
         toggleDaylightMode: deps.toggleDaylightMode,
+        toggleThemeWordColors: () => {
+            const theme = useThemeSettingsStore.getState();
+            theme.handleToggleAiThemeWordColors(!theme.aiThemeWordColorsEnabled);
+        },
+        toggleThemeLyricsIcons: () => {
+            const theme = useThemeSettingsStore.getState();
+            theme.handleToggleAiThemeLyricsIcons(!theme.aiThemeLyricsIconsEnabled);
+        },
         toggleBottomSubtitleOverlay: () => typography.handleToggleHidePlayerTranslationSubtitle(
             !useTypographySettingsStore.getState().hidePlayerTranslationSubtitle,
         ),

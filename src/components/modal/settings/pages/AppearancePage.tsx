@@ -9,6 +9,7 @@ import { useThemeSettingsStore } from '../../../../stores/useThemeSettingsStore'
 import { useVisualizerSettingsStore } from '../../../../stores/useVisualizerSettingsStore';
 import { Button, Group, Reveal, Row, Segmented, Toggle, Value, option, type SettingsGroupDef, type SettingsOptionDef } from '../kit';
 import { settingsAnchorSubview } from '../../../../utils/settingsAnchorModel';
+import { hasElectronBridge } from '../../../../platform/runtime';
 import { useSettingsPage } from './settingsPageContext';
 
 // src/components/modal/settings/pages/AppearancePage.tsx
@@ -23,7 +24,12 @@ const LYRICS: SettingsGroupDef = { id: 'lyricsRenderer', titleKey: 'options.lyri
 const THEME: SettingsGroupDef = { id: 'themePresets', titleKey: 'options.settingsHeadingTheme' };
 const SONG_THEME: SettingsGroupDef = { id: 'songTheme', titleKey: 'options.settingsHeadingSongTheme' };
 
+// 桌面在 AI 服务页提供这两个开关，其他平台也会导入并应用同一组主题偏好。
+const showDecorationOptions = () => !hasElectronBridge();
+
 const O = {
+    wordColors: option(THEME, 'themeKeywordColors', 'options.aiThemeWordColors', { available: showDecorationOptions }),
+    lyricIcons: option(THEME, 'themeLyricIcons', 'options.aiThemeLyricsIcons', { available: showDecorationOptions }),
     lyricsAnimation: option(LYRICS, 'lyricsAnimationAdjust', 'options.lyricsAnimationAdjust'),
     scene: option(LYRICS, 'scene', 'ui.scene'),
     // Not a row of its own: it lives in the scene window, so a search for it lands on the group with the scene row.
@@ -45,7 +51,11 @@ type DaylightChoice = 'light' | 'dark' | 'system';
 const AppearancePage: React.FC = () => {
     const { t } = useTranslation();
     const { themeControls, onOpenVisPlayground, onOpenThemePark, onOpenSceneWindow } = useSettingsPage();
-    const { isDaylight, followSystemTheme, setDaylightPreference, setFollowSystemTheme } = useThemeSettingsStore(useShallow(state => ({
+    const { isDaylight, followSystemTheme, setDaylightPreference, setFollowSystemTheme, wordColors, lyricIcons, setWordColors, setLyricIcons } = useThemeSettingsStore(useShallow(state => ({
+        wordColors: state.aiThemeWordColorsEnabled,
+        lyricIcons: state.aiThemeLyricsIconsEnabled,
+        setWordColors: state.handleToggleAiThemeWordColors,
+        setLyricIcons: state.handleToggleAiThemeLyricsIcons,
         isDaylight: state.isDaylight,
         followSystemTheme: state.followSystemTheme,
         setDaylightPreference: state.setDaylightPreference,
@@ -97,6 +107,14 @@ const AppearancePage: React.FC = () => {
                     />
                 </Row>
                 <Row option={O.themePark} onClick={onOpenThemePark} />
+                {showDecorationOptions() && <>
+                    <Row option={O.wordColors} note={t('options.aiThemeWordColorsDesc')}>
+                        <Toggle checked={wordColors} onChange={setWordColors} />
+                    </Row>
+                    <Row option={O.lyricIcons} note={t('options.aiThemeLyricsIconsDesc')}>
+                        <Toggle checked={lyricIcons} onChange={setLyricIcons} />
+                    </Row>
+                </>}
             </Group>
 
             <Group def={SONG_THEME}>

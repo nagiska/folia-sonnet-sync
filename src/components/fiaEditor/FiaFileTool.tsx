@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { FileMusic } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { buildFoliaLyricDocument, parseFoliaLyricDocument, type FoliaLyricDocument } from '../../utils/lyrics/foliaLyricDocument';
-import { triggerBlobDownload } from '../../services/lyricExport/lyricExportFiles';
+import { saveFiaFile } from './saveFiaFile';
 import Sheet from '../shared/Sheet';
 import FiaEditor from './FiaEditor';
 
@@ -44,7 +44,7 @@ export default function FiaFileTool({ isDaylight, close }: { isDaylight: boolean
                 download={lyrics => {
                     const parsed = buildFoliaLyricDocument(lyrics);
                     const data = { ...file.document, exportedAt: parsed.exportedAt, lyrics: parsed.lyrics };
-                    triggerBlobDownload(new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' }), name + '.edited.fia');
+                    return saveFiaFile(JSON.stringify(data, null, 2) + '\n', name + '.edited.fia');
                 }} />
         );
     }

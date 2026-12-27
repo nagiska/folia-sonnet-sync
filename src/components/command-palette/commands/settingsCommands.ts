@@ -21,6 +21,7 @@ import { librarySuitePickerSurface } from '../surfaces/librarySuitePickerSurface
 import { libraryWallLookCommands } from './libraryWallLookCommands';
 import { getFontStrokesStore } from '../../../services/fontStrokes/fontStrokesStore';
 import { openCurrentPagePonder } from '../../../services/ponder/pagePonderTarget';
+import { hasContributors, openContributors } from '../../contributors/contributorsAction';
 import { copyText } from '../../../utils/system/clipboard';
 
 // src/components/command-palette/commands/settingsCommands.ts
@@ -80,6 +81,27 @@ const SMTC_COVER_KEYWORDS = ['smtc cover', 'system media controls cover', 'wallp
 
 export const settingsCommands: CommandPaletteCommand[] = [
     createSettingsCommand('settings-help', 'Open Help', 'Open help and shortcuts', ['help', '帮助'], 'help', null, { executeShortcut: 'h' }),
+    defineCommand({
+        id: 'settings-contributors',
+        group: 'settings',
+        title: 'View contributors',
+        description: 'See who contributed to Folia',
+        keywords: ['credits', 'project authors', '贡献者', '致谢'],
+        isAvailable: hasContributors,
+        execute: () => {
+            if (!hasContributors()) return false;
+            openContributors();
+            return true;
+        },
+    }),
+    createToggleCommand(
+        'theme-word-colors-toggle', 'settings', 'Toggle keyword colors', 'Use theme colors for lyric keywords',
+        ['keyword tint', 'lyrics colors', '关键词着色'], context => context.settings.toggleThemeWordColors(),
+    ),
+    createToggleCommand(
+        'theme-lyrics-icons-toggle', 'settings', 'Toggle lyric icons', 'Show or hide theme icons beside lyrics',
+        ['theme icons', 'lyrics symbols', '歌词图标'], context => context.settings.toggleThemeLyricsIcons(),
+    ),
     {
         id: 'ponder-current-page',
         group: 'settings',

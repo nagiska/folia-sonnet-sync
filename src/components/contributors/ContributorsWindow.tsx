@@ -1,12 +1,19 @@
 import React, { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useContributorsOpen } from './contributorsAction';
 import { SheetLayerContext } from '../shared/Sheet';
 
 // Electron 不把应用内地址交给外部浏览器。用原生顶层展示整页，保留播放器和设置的原位置。
 const ContributorsPage = lazy(() => import('./ContributorsPage'));
 
-export default function ContributorsWindow({ onClose }: { onClose: () => void }) {
+export default function ContributorsWindow() {
+    return useContributorsOpen() ? <ContributorsDialog /> : null;
+}
+
+const onClose = () => useContributorsOpen.setState(false);
+
+function ContributorsDialog() {
     const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
     const { t } = useTranslation();
     useLayoutEffect(() => {

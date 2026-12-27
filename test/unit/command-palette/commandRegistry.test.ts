@@ -97,6 +97,8 @@ const createContext = (overrides: CommandPaletteContextOverrides = {}): CommandP
             setIsPanelOpen: vi.fn(),
         },
         settings: {
+            toggleThemeWordColors: vi.fn(),
+            toggleThemeLyricsIcons: vi.fn(),
             toggleRememberHomeCardPosition: vi.fn(),
             openSettings: vi.fn(),
             lyricStaffPolicy: 'smart' as const,
@@ -312,6 +314,17 @@ describe('command palette registry', () => {
             sourceTab: 'local',
             returnView: 'player',
         }));
+    });
+
+    it('toggles lyric colors and icons independently', () => {
+        const context = createContext();
+        const execute = (id: string) => COMMAND_PALETTE_COMMANDS.find(item => item.id === id)!.execute('', context);
+        expect(execute('theme-word-colors-toggle')).toBe(true);
+        expect(context.settings.toggleThemeWordColors).toHaveBeenCalledOnce();
+        expect(context.settings.toggleThemeLyricsIcons).not.toHaveBeenCalled();
+        expect(execute('theme-lyrics-icons-toggle')).toBe(true);
+        expect(context.settings.toggleThemeLyricsIcons).toHaveBeenCalledOnce();
+        expect(context.settings.toggleThemeWordColors).toHaveBeenCalledOnce();
     });
 
     it('opens settings subviews through the settings command', () => {

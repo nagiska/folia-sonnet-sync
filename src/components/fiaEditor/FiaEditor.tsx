@@ -6,12 +6,13 @@ import { PlayerState, type Line, type LyricData } from '../../types';
 import { lyricCurrentTime } from '../../stores/motionSignals';
 import { usePlaybackStore } from '../../stores/usePlaybackStore';
 import { buildTimedWords } from '../../utils/lyrics/estimatedLineTiming';
-import { buildLyricFileBaseName, buildLyricFileContent, downloadLyricFile } from '../../services/lyricExport/lyricExportFiles';
+import { buildLyricFileBaseName, buildLyricFileContent } from '../../services/lyricExport/lyricExportFiles';
 import type { ExportableLyric } from '../../services/lyricExport/types';
 import Sheet, { SheetButton } from '../shared/Sheet';
 import { editTiming, ms, stamp } from './timing';
 import { TranslationField } from './TranslationField';
 import { OriginalLine } from './OriginalLine';
+import { saveFiaFile } from './saveFiaFile';
 import { Timeline } from './Timeline';
 
 // Changes remain local until the listener explicitly exports or imports the draft.
@@ -22,7 +23,7 @@ type Props = {
     isDaylight: boolean;
     apply?: (content: string, name: string) => Promise<boolean>;
     preview?: (lyrics: LyricData) => void;
-    download?: (lyrics: LyricData) => void;
+    download?: (lyrics: LyricData) => Promise<boolean>;
     close: () => void;
     seek: (time: number) => void;
     listenFrom?: (time: number) => void;
@@ -92,7 +93,7 @@ export default function FiaEditor({ entry, active, playable, isDaylight, apply, 
     const [cursor, setCursor] = useState(0);
     const [discard, setDiscard] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [saveFailed, setSaveFailed] = useState(false);
+    const [saveError, setSaveError] = useState<'fia.applyFailed' | 'fia.saveFailed'>();
     const lyrics = history[cursor];
     const locate = React.useMemo(() => buildLocator(lyrics.lines), [lyrics.lines]);
     const [selectedRow, setRow] = useState(() => locate(clock.get()));
@@ -187,22 +188,27 @@ export default function FiaEditor({ entry, active, playable, isDaylight, apply, 
         setCursor(index);
         select(-1);
     };
-    const save = async () => {
-        if (!active || saving) return;
+    const save = async (saveAs = false) => {
+        if ((!active && !saveAs) || saving) return;
         setSaving(true);
-        setSaveFailed(false);
+        setSaveError(undefined);
         try {
+            if (saveAs) {
+                if (download) await download(outputLyrics);
+                else await saveFiaFile(buildLyricFileContent(draft, 'fia', options), buildLyricFileBaseName(draft) + '.fia');
+                return;
+            }
             if (apply) {
                 const saved = await apply(buildLyricFileContent(draft, 'fia', options), buildLyricFileBaseName(draft) + '.fia');
                 if (!saved) {
-                    setSaveFailed(true);
+                    setSaveError('fia.applyFailed');
                     return;
                 }
             } else preview?.(outputLyrics);
             close();
         } catch (error) {
-            console.error('[FiaEditor] Could not apply lyrics', error);
-            setSaveFailed(true);
+            console.error('[FiaEditor] Could not save lyrics', error);
+            setSaveError(saveAs ? 'fia.saveFailed' : 'fia.applyFailed');
         } finally {
             setSaving(false);
         }
@@ -232,7 +238,7 @@ export default function FiaEditor({ entry, active, playable, isDaylight, apply, 
                 <button className={icon} disabled={saving || cursor === history.length - 1} onClick={() => restore(cursor + 1)} aria-label={t('fia.redo')} title={t('fia.redo')}><Redo2 size={17} /></button>
             </>}
             onClose={() => lyrics === entry.lyrics && !(document.activeElement instanceof HTMLInputElement) ? close() : setDiscard(true)}
-            footerNote={saveFailed ? <span role="alert">{t('fia.applyFailed')}</span> : !active ? t('fia.switched') : apply ? t('fia.applyHint') : undefined}
+            footerNote={saveError ? <span role="alert">{t(saveError)}</span> : !active ? t('fia.switched') : apply ? t('fia.applyHint') : undefined}
             footer={discard ? (
                 <>
                     <SheetButton onClick={() => setDiscard(false)}>{t('fia.keep')}</SheetButton>
@@ -240,7 +246,7 @@ export default function FiaEditor({ entry, active, playable, isDaylight, apply, 
                 </>
             ) : (
                 <>
-                    <SheetButton variant={download ? 'primary' : undefined} onClick={() => download ? download(outputLyrics) : downloadLyricFile(draft, 'fia', options)}>{t('fia.download')}</SheetButton>
+                    <SheetButton variant={download ? 'primary' : undefined} disabled={saving} onClick={() => void save(true)}>{t('fia.download')}</SheetButton>
                     {(apply || preview) && <SheetButton variant="primary" disabled={!active || saving} onClick={() => void save()}>{t(apply ? 'fia.apply' : 'fia.temporary')}</SheetButton>}
                 </>
             )}
