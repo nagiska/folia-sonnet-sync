@@ -45,7 +45,8 @@ describe('new features release', () => {
         expect(newFeaturesForPlatform(false)).toBe(NEW_FEATURES_RELEASE);
         const mobile = newFeaturesForPlatform(true);
         expect(mobile.i18nKey).toBe(NEW_FEATURES_RELEASE.i18nKey + '.android');
-        expect(mobile.features.map(feature => feature.id)).toEqual(['communitySources', 'lyricMods']);
+        expect(mobile.majorUpdate).toEqual(NEW_FEATURES_RELEASE.majorUpdate);
+        expect(mobile.features.map(feature => feature.id)).toEqual(['miroSnow', 'miroTranslation', 'communitySources', 'lyricMods']);
     });
 
     it('uses card ids once each and the release key that matches the auto-open version', () => {

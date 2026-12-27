@@ -18,7 +18,7 @@ Lyrics Reimagined // 辞曲新境
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/chthollyphile/folia-major)
 [![Discord](https://img.shields.io/discord/1541051241822687232?logo=discord&logoColor=white&label=Join%20our%20Discord)](https://discord.gg/dMDBTHxeKd)
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
-[![All Contributors](https://img.shields.io/badge/all_contributors-35-orange.svg?style=flat-square)](CONTRIBUTORS.md)
+[![All Contributors](https://img.shields.io/badge/all_contributors-132-orange.svg?style=flat-square)](CONTRIBUTORS.md)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 
 [获取方式](https://github.com/chthollyphile/folia-major#%E8%8E%B7%E5%8F%96%E6%96%B9%E5%BC%8F)
@@ -162,7 +162,7 @@ Web 版和 Docker 堆栈自带的在线音源是酷狗和 QQ 音乐，网易云�
 
 ## Android（Capacitor）
 
-本仓库是 Folia-major 的 Android 打包分支，此开发分支在 **v0.8.4** 基础上同步到 [上游 main 的 7b3d31c](https://github.com/chthollyphile/folia-major/commit/7b3d31c41ac8cafd30279d8c6ba6a087783ac8d9)，保留了 Capacitor 工程和 Android 专用适配。调试包版本名带有 `-main`，与正式版分支使用相同的应用 ID，安装时会覆盖现有版本。
+此分支基于 [Folia-major v0.8.6（Neve Update SP1）](https://github.com/chthollyphile/folia-major/releases/tag/v0.8.6)，保留 Capacitor 工程和 Android 专用适配。安装包与之前的 Android 分支使用相同的应用 ID，签名一致时可覆盖安装。
 
 - 在 [Android Build](https://github.com/nagiska/folia-sonnet-sync/actions/workflows/android-build.yml) 中选择对应分支，下载该次构建的调试 APK。已发布的版本见 [Releases](https://github.com/nagiska/folia-sonnet-sync/releases/latest)。
 - **全面屏**：安全区由原生 `FoliaWindow` / `FoliaWindowInsets` 统一注入 `--folia-safe-area-*`，播放页隐藏系统栏、边缘滑动唤出。

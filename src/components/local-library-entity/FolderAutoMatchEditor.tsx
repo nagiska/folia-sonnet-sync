@@ -22,6 +22,7 @@ import { currentFolderMatchReports, folderAutoMatchOutcome, partitionFolderAutoM
 // what really happened (filled, nothing to add, nothing missing, found only under another artist, not found); with no
 // metadata switch on or no source to ask, nothing runs and the editor says why, with the way to the 本地曲库 settings.
 // The songs found only under another artist are taken only once the user confirms them, for the songs still ticked.
+// An option, off each time the editor opens, lets the matches replace the covers the files bring.
 
 interface FolderAutoMatchEditorProps {
     songs: LocalSong[];
@@ -60,6 +61,12 @@ export const FolderAutoMatchEditor = ({ songs, assignments, isDaylight, onManual
             && getLocalSongFieldsToFill(song, assignmentBySongId.get(song.id), getLocalSongAutoMatchSettings()).length > 0)
         .map(song => song.id)));
     const metadataSwitchOn = useLocalLibrarySettingsStore(isAnyLocalSongFieldSwitchOn);
+    const coverSwitchOn = useLocalLibrarySettingsStore(state => state.autoMatchCover);
+    const [replaceLocalCoverAsked, setReplaceLocalCoverAsked] = useState(false);
+    const [allowDifferentAlbum, setAllowDifferentAlbum] = useState(false);
+    const pickedByCover = useRef(new Set<string>());
+    // Without the cover switch a match fills no cover at all, so there is nothing to replace with.
+    const replaceLocalCover = replaceLocalCoverAsked && coverSwitchOn;
     const hasMetadataSource = useCrossSourceParticipants('metadata').ready.length > 0;
     const blockedReason = !metadataSwitchOn
         ? t('localLibrarySettings.folderMatch.switchesOff')
@@ -69,15 +76,41 @@ export const FolderAutoMatchEditor = ({ songs, assignments, isDaylight, onManual
     const [completed, setCompleted] = useState(0);
     const [progressTotal, setProgressTotal] = useState(0);
     const [reports, setReports] = useState(new Map<string, FolderMatchReport>());
-    const signatures = useMemo(() => new Map(songs.map(song => [song.id, song.fileSignature])), [songs]);
     const abortControllerRef = useRef<AbortController | null>(null);
     const selectAllRef = useRef<HTMLInputElement | null>(null);
     const eligibleSongs = useMemo(() => songs.filter(song => !song.noAutoMatch), [songs]);
     const selectedCount = eligibleSongs.reduce((count, song) => count + Number(selectedSongIds.has(song.id)), 0);
     const allSelected = eligibleSongs.length > 0 && selectedCount === eligibleSongs.length;
     const localInfoCount = songs.length - eligibleSongs.length;
-    const { nearSongs, statusBySongId } = currentFolderMatchReports(songs, selectedSongIds, reports);
+    const { nearSongs: pendingCandidates, statusBySongId } = currentFolderMatchReports(songs, selectedSongIds, reports);
+    const nearSongs = pendingCandidates.filter(({ song }) =>
+        getLocalSongFieldsToFill(song, assignmentBySongId.get(song.id), getLocalSongAutoMatchSettings(), { replaceLocalCover }).length > 0,
+    );
     const busy = running || restoringLocalInfo;
+
+    // Ticking the option picks the songs only it gives something to fill (their cover), unticking lets them go.
+    const toggleReplaceLocalCover = () => {
+        const next = !replaceLocalCoverAsked;
+        setReplaceLocalCoverAsked(next);
+        setAllowDifferentAlbum(false);
+        const selected = new Set(selectedSongIds);
+        if (next) {
+            const settings = getLocalSongAutoMatchSettings();
+            for (const song of eligibleSongs) {
+                if (selected.has(song.id)) continue;
+                const assignment = assignmentBySongId.get(song.id);
+                if (getLocalSongFieldsToFill(song, assignment, settings).length === 0
+                    && getLocalSongFieldsToFill(song, assignment, settings, { replaceLocalCover: true }).length > 0) {
+                    pickedByCover.current.add(song.id);
+                    selected.add(song.id);
+                }
+            }
+        } else {
+            pickedByCover.current.forEach(id => selected.delete(id));
+            pickedByCover.current.clear();
+        }
+        setSelectedSongIds(selected);
+    };
 
     useEffect(() => {
         if (selectAllRef.current) {
@@ -99,10 +132,10 @@ export const FolderAutoMatchEditor = ({ songs, assignments, isDaylight, onManual
         return [text, candidateText, coverFailed].filter(Boolean).join(' · ');
     };
 
-    const report = (update: LocalSongMetadataMatchUpdate) => {
+    const report = (update: LocalSongMetadataMatchUpdate, signature?: string) => {
         setCompleted(value => value + 1);
         const entry = {
-            fileSignature: signatures.get(update.songId), text: describeUpdate(update), nearCandidate: update.nearCandidate,
+            fileSignature: signature, text: describeUpdate(update), nearCandidate: update.nearCandidate,
         };
         setReports(current => new Map(current).set(update.songId, entry));
     };
@@ -115,10 +148,15 @@ export const FolderAutoMatchEditor = ({ songs, assignments, isDaylight, onManual
         setProgressTotal(total);
         setCompleted(done);
         try {
-            await pass({ signal: controller.signal, concurrency: 2, onUpdate: report });
+            const signatures = new Map(songs.map(song => [song.id, song.fileSignature]));
+            await pass({
+                signal: controller.signal, concurrency: 2, replaceLocalCover, allowDifferentAlbum,
+                onUpdate: update => report(update, signatures.get(update.songId)),
+            });
             await onChanged();
         } finally {
             abortControllerRef.current = null;
+            setAllowDifferentAlbum(false);
             setRunning(false);
         }
     };
@@ -126,7 +164,12 @@ export const FolderAutoMatchEditor = ({ songs, assignments, isDaylight, onManual
     const run = async () => {
         const selectedSongs = songs.filter(song => selectedSongIds.has(song.id));
         if (selectedSongs.length === 0 || blockedReason) return;
-        const { toSearch, settled } = partitionFolderAutoMatchSongs(selectedSongs, assignmentBySongId, getLocalSongAutoMatchSettings());
+        const { toSearch, settled } = partitionFolderAutoMatchSongs(
+            selectedSongs,
+            assignmentBySongId,
+            getLocalSongAutoMatchSettings(),
+            { replaceLocalCover },
+        );
         // Known without a search: said at once, without asking any source.
         setReports(new Map(settled.map(({ song, outcome }) => [
             song.id, { fileSignature: song.fileSignature, text: t(OUTCOME_KEYS[outcome]) },
@@ -197,6 +240,31 @@ export const FolderAutoMatchEditor = ({ songs, assignments, isDaylight, onManual
                     </button>
                 </div>
             )}
+            <label className="flex w-fit flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold">
+                <input
+                    type="checkbox"
+                    checked={replaceLocalCover}
+                    disabled={busy || !coverSwitchOn}
+                    onChange={toggleReplaceLocalCover}
+                    className="h-4 w-4 cursor-pointer accent-blue-500 disabled:cursor-not-allowed"
+                />
+                <span className={coverSwitchOn ? undefined : 'opacity-45'}>{t('localLibrarySettings.folderMatch.replaceCover')}</span>
+                <span className="font-normal opacity-45">
+                    {t(coverSwitchOn ? 'localLibrarySettings.folderMatch.replaceCoverHint' : 'localLibrarySettings.folderMatch.replaceCoverSwitchOff')}
+                </span>
+            </label>
+            {replaceLocalCover && (
+                <label className="ml-6 flex w-fit items-center gap-2 text-xs">
+                    <input
+                        type="checkbox"
+                        checked={allowDifferentAlbum}
+                        disabled={busy}
+                        onChange={event => setAllowDifferentAlbum(event.target.checked)}
+                        className="h-4 w-4 cursor-pointer accent-blue-500 disabled:cursor-not-allowed"
+                    />
+                    {t('localLibrarySettings.folderMatch.allowDifferentAlbum')}
+                </label>
+            )}
             {running && (
                 <div className="h-1.5 overflow-hidden rounded-full bg-current/10">
                     <div className="h-full rounded-full bg-blue-500 transition-[width]" style={{ width: `${progressTotal ? completed / progressTotal * 100 : 0}%` }} />
@@ -208,9 +276,10 @@ export const FolderAutoMatchEditor = ({ songs, assignments, isDaylight, onManual
                     type="checkbox"
                     checked={allSelected}
                     disabled={busy || eligibleSongs.length === 0}
-                    onChange={() => setSelectedSongIds(allSelected
-                        ? new Set()
-                        : new Set(eligibleSongs.map(song => song.id)))}
+                    onChange={() => {
+                        pickedByCover.current.clear();
+                        setSelectedSongIds(allSelected ? new Set() : new Set(eligibleSongs.map(song => song.id)));
+                    }}
                     className="h-4 w-4 cursor-pointer accent-blue-500 disabled:cursor-not-allowed"
                 />
                 <span>{t(allSelected ? 'localMusic.deselectAllSongs' : 'localMusic.selectAllSongs')}</span>
@@ -220,11 +289,12 @@ export const FolderAutoMatchEditor = ({ songs, assignments, isDaylight, onManual
             <FolderSongPicker
                 songs={songs}
                 selectedSongIds={selectedSongIds}
-                onToggle={songId => setSelectedSongIds(current => {
-                    const next = new Set(current);
+                onToggle={songId => {
+                    pickedByCover.current.delete(songId);
+                    const next = new Set(selectedSongIds);
                     if (next.has(songId)) next.delete(songId); else next.add(songId);
-                    return next;
-                })}
+                    setSelectedSongIds(next);
+                }}
                 onManualMatch={onManualMatch}
                 manualMatchLabel={t('localMusic.matchMetadataAction')}
                 statusBySongId={statusBySongId}
