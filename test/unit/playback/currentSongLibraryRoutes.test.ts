@@ -768,6 +768,24 @@ describe('what follows a save that takes a moment', () => {
         expect(status()).toMatchObject({ type: 'error' });
     });
 
+    it('keeps the new queue and metadata when the same song changes during an FIA save', async () => {
+        const { LyricParserFactory } = await import('@/utils/lyrics/LyricParserFactory');
+        vi.spyOn(LyricParserFactory, 'parse').mockResolvedValue({ lines: [] } as never);
+        makeSongCurrent(online('x1', 'Original'));
+        const { library, persistLastPlaybackCache } = mount();
+        const refreshed = online('x1', 'Updated');
+        const queue = [refreshed, online('y1', 'Next')];
+        env.duringCacheSave = async () => {
+            makeSongCurrent(refreshed);
+            usePlaybackStore.setState({ playQueue: queue });
+        };
+
+        expect(await library.handleImportOnlineLyrics('{}', 'X.fia')).toBe(true);
+        const saved = usePlaybackStore.getState().currentSong;
+        expect(saved).toMatchObject({ name: 'Updated', onlineLyricsState: { importedLyricsName: 'X.fia' } });
+        expect(persistLastPlaybackCache).toHaveBeenCalledWith(saved, queue);
+    });
+
     it('lyrics uploaded for an online song are written to the song that plays only while it is still that song', async () => {
         // The parser runs in a worker, which this harness does not have.
         const { LyricParserFactory } = await import('@/utils/lyrics/LyricParserFactory');

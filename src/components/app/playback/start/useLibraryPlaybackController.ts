@@ -1382,14 +1382,16 @@ export function useLibraryPlaybackController({
             };
             await saveOnlineLyricsState(currentSong, nextState, { requireSuccess: true });
 
-            if (isStillPlaying(currentSong)) {
-                const updatedSong = { ...currentSong, onlineLyricsState: nextState };
+            // A queue rewrite or a metadata refresh during the save can keep the same song key.
+            const live = usePlaybackStore.getState().currentSong;
+            if (live && isStillPlaying(currentSong)) {
+                const updatedSong = { ...live, onlineLyricsState: nextState };
                 setCurrentSong(prev => isSamePlaybackSong(prev, currentSong) ? updatedSong : prev);
                 setLyrics(importedLyrics);
                 setCurrentLineIndex(-1);
                 // An imported file of only "instrumental" lines is set as none; a mod may supply some.
                 supplyLyricsAfterEmptyLoad();
-                await persistLastPlaybackCache(updatedSong, playQueue);
+                await persistLastPlaybackCache(updatedSong, usePlaybackStore.getState().playQueue);
             }
             setStatusMsg({ type: 'success', text: 'Lyrics updated' });
             return true;
@@ -1398,7 +1400,7 @@ export function useLibraryPlaybackController({
             setStatusMsg({ type: 'error', text: 'Failed to save lyrics' });
             return false;
         }
-    }, [currentSong, persistLastPlaybackCache, playQueue, setCurrentLineIndex, setCurrentSong, setLyrics, setStatusMsg]);
+    }, [currentSong, persistLastPlaybackCache, setCurrentLineIndex, setCurrentSong, setLyrics, setStatusMsg]);
 
     const handleChangeOnlineLyricsSource = useCallback(async (source: 'online' | 'imported') => {
         if (!currentSong || isStagePlaybackSong(currentSong) || isLocalPlaybackSong(currentSong) || isNavidromePlaybackSong(currentSong)) {

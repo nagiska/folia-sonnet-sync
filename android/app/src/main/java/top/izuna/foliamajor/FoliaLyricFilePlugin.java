@@ -18,11 +18,19 @@ import java.nio.charset.StandardCharsets;
 // WebView 无法通过 blob 链接另存歌词，只向用户在系统选择器中创建的文档写入。
 @CapacitorPlugin(name = "FoliaLyricFile")
 public class FoliaLyricFilePlugin extends Plugin {
+    // Capacitor 会把未完成的调用参数写入 Activity 的 Bundle。歌词可能很大，仅在选择期间留在内存。
+    private volatile String pendingLyrics;
+
     @PluginMethod
     public void save(PluginCall call) {
+        if (pendingLyrics != null) {
+            call.reject("A document picker is already open");
+            return;
+        }
         String name = call.getString("name");
+        String content = call.getString("content");
         if (name == null || !name.endsWith(".fia") || name.contains("/") || name.contains("\\")
-                || call.getString("content") == null) {
+                || content == null) {
             call.reject("Invalid lyric file");
             return;
         }
@@ -30,15 +38,20 @@ public class FoliaLyricFilePlugin extends Plugin {
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("application/octet-stream")
             .putExtra(Intent.EXTRA_TITLE, name);
+        pendingLyrics = content;
+        call.getData().remove("content");
         try {
             startActivityForResult(call, intent, "documentCreated");
         } catch (RuntimeException error) {
+            pendingLyrics = null;
             call.reject("Cannot open document picker");
         }
     }
 
     @ActivityCallback
     private void documentCreated(PluginCall call, ActivityResult result) {
+        String content = pendingLyrics;
+        pendingLyrics = null;
         if (call == null) return;
         if (result.getResultCode() == Activity.RESULT_CANCELED) {
             finishSave(call, false);
@@ -46,7 +59,7 @@ public class FoliaLyricFilePlugin extends Plugin {
         }
         Intent data = result.getData();
         Uri uri = data == null ? null : data.getData();
-        if (result.getResultCode() != Activity.RESULT_OK || uri == null
+        if (result.getResultCode() != Activity.RESULT_OK || uri == null || content == null
                 || !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
             call.reject("Invalid document destination");
             return;
@@ -54,7 +67,7 @@ public class FoliaLyricFilePlugin extends Plugin {
         execute(() -> {
             try (OutputStream stream = getContext().getContentResolver().openOutputStream(uri, "w")) {
                 if (stream == null) throw new IOException();
-                stream.write(call.getString("content").getBytes(StandardCharsets.UTF_8));
+                stream.write(content.getBytes(StandardCharsets.UTF_8));
             } catch (IOException | RuntimeException error) {
                 call.reject("Cannot write lyric file");
                 return;
